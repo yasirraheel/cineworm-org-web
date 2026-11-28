@@ -208,7 +208,7 @@
                                             </div>
                                             <div class="row mt-2" id="creator_sale_details">
                                                 <div class="col-md-4">
-                                                    <input type="number" min="0.01" step="0.01" name="creator_price" id="creator_price" value="{{ old('creator_price', $movie->creator_price ?? '') }}" class="form-control" placeholder="Price">
+                                                    <input type="number" min="0" step="0.01" name="creator_price" id="creator_price" value="{{ old('creator_price', $movie->creator_price ?? '') }}" class="form-control" placeholder="Price">
                                                 </div>
                                                 <div class="col-md-2">
                                                     <input type="text" maxlength="3" name="creator_currency" id="creator_currency" value="{{ old('creator_currency', $movie->creator_currency ?? getcong('currency_code')) }}" class="form-control" placeholder="USD">
@@ -1152,7 +1152,10 @@ Subtitle text here..."></textarea>
             var $trailer = $('#creator_trailer_url');
 
             $details.toggle(paid);
-            $price.prop('disabled', !paid).prop('required', paid);
+            // A free film must never be blocked by the paid-film price rule.
+            // Keep the field disabled/optional for free mode and enforce the
+            // paid minimum only when the paid option is selected.
+            $price.prop('disabled', !paid).prop('required', paid).attr('min', paid ? '0.01' : '0');
             $currency.prop('disabled', !paid);
             $trailer.prop('disabled', !paid);
 
