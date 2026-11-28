@@ -16,7 +16,7 @@
     <div class="container-fluid">
         <div class="row align-items-center">
             <div class="col-lg-4 col-md-5 mb-4">
-                <img src="{{ URL::to('/' . ($movie->video_image ?: 'site_assets/images/poster_placeholder.png')) }}"
+                <img src="{{ movie_poster_url($movie->video_image, $movie->video_image_thumb) }}"
                      alt="{{ stripslashes($movie->video_title) }}" class="img-fluid rounded"
                      onerror="this.src='{{ URL::asset('site_assets/images/poster_placeholder.png') }}';">
             </div>

@@ -85,7 +85,7 @@
                         @foreach($films as $film)
                             <article class="cine-film-card">
                                 @if($film->video_image && $film->video_image !== 'NA')
-                                    <img src="{{ Str::startsWith($film->video_image, 'http') ? $film->video_image : URL::asset($film->video_image) }}" alt="{{ $film->video_title }}" class="cine-film-thumb" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+                                    <img src="{{ movie_poster_url($film->video_image, $film->video_image_thumb) }}" alt="{{ $film->video_title }}" class="cine-film-thumb" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
                                     <div class="cine-film-thumb-placeholder" style="display:none;"><i class="fa fa-film"></i></div>
                                 @else
                                     <div class="cine-film-thumb-placeholder"><i class="fa fa-film"></i></div>
@@ -103,6 +103,7 @@
                                         @if($film->status == 1)
                                             <a href="{{ $film->creator_sale_enabled && $film->creator_sale_status === 'approved' ? route('creator-films.show', ['slug' => $film->video_slug, 'id' => $film->id]) : URL::to('movies/details/'.$film->video_slug.'/'.$film->id) }}" class="cine-films-btn cine-films-btn-ghost" target="_blank"><i class="fa fa-eye"></i> View</a>
                                         @endif
+                                        <a href="{{ URL::to('user/films/'.$film->id.'/edit') }}" class="cine-films-btn cine-films-btn-ghost"><i class="fa fa-pencil"></i> Edit</a>
                                         <form method="POST" action="{{ URL::to('user/films/'.$film->id.'/delete') }}" onsubmit="return confirm('Remove this film? This cannot be undone.');">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="cine-films-btn cine-film-remove"><i class="fa fa-trash"></i> Remove</button>

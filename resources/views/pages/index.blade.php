@@ -943,7 +943,7 @@
                                                 title="{{ $info->video_title }}">
                                                 <div class="video-img">
                                                     <span class="video-item-content">{{ $info->video_title }}</span>
-                                                    <img src="{{ URL::to('/' . $info->video_image) }}"
+                                                    <img src="{{ movie_poster_url($info->video_image, $info->video_image_thumb) }}"
                                                         alt="{{ $info->video_title }}"
                                                         title="Movies-{{ $info->video_title }}">
                                                 </div>
@@ -968,7 +968,7 @@
                                                     title="{{ $info->video_title }}">
                                                     <div class="video-img">
                                                         <span class="video-item-content">{{ $info->video_title }}</span>
-                                                        <img src="{{ URL::to('/' . $info->video_image) }}"
+                                                        <img src="{{ movie_poster_url($info->video_image, $info->video_image_thumb) }}"
                                                             alt="{{ $info->video_title }}"
                                                             title="Episodes-{{ $info->video_title }}">
                                                     </div>
@@ -990,7 +990,7 @@
                                                     title="{{ $info->video_title }}">
                                                     <div class="video-img">
                                                         <span class="video-item-content">{{ $info->video_title }}</span>
-                                                        <img src="{{ URL::to('/' . $info->video_image) }}"
+                                                        <img src="{{ movie_poster_url($info->video_image, $info->video_image_thumb) }}"
                                                             alt="{{ $info->video_title }}"
                                                             title="Sports-{{ $info->video_title }}">
                                                     </div>
@@ -1062,7 +1062,7 @@
                                                 title="premium">
                                         </div>
                                     @endif
-                                    <img src="{{ URL::to('/' . $movies_data->video_image_thumb) }}"
+                                    <img src="{{ movie_poster_url($movies_data->video_image_thumb, $movies_data->video_image) }}"
                                         alt="{{ stripslashes($movies_data->video_title) }}"
                                         title="{{ stripslashes($movies_data->video_title) }}" class="img-fluid fixed-img">
                                     <div style="background:rgba(255,0,0,0.6);color:white;padding:3px;">
@@ -1122,7 +1122,7 @@
                                                         alt="premium" title="premium">
                                                 </div>
                                             @endif
-                                            <img src="{{ URL::to('/' . $movies_data->video_image_thumb) }}"
+                                    <img src="{{ movie_poster_url($movies_data->video_image_thumb, $movies_data->video_image) }}"
                                                 alt="{{ stripslashes($movies_data->video_title) }}"
                                                 title="{{ stripslashes($movies_data->video_title) }}"
                                                 class="img-fluid fixed-img">
@@ -1190,7 +1190,7 @@
                                                 @endif
                                                 <span
                                                     class="video-item-content">{{ stripslashes($movies_data->video_title) }}</span>
-                                                <img src="{{ URL::to('/' . $movies_data->video_image_thumb) }}"
+                                    <img src="{{ movie_poster_url($movies_data->video_image_thumb, $movies_data->video_image) }}"
                                                     alt="{{ $movies_data->video_title }}"
                                                     title="Movies-{{ $movies_data->video_title }}">
                                             </div>
@@ -1288,7 +1288,7 @@
                                                     @endif
                                                     <span
                                                         class="video-item-content">{{ stripslashes(App\Movies::getMoviesInfo($movie_data, 'video_title')) }}</span>
-                                                    <img src="{{ URL::to('/' . App\Movies::getMoviesInfo($movie_data, 'video_image_thumb')) }}"
+                                                    <img src="{{ movie_poster_url(App\Movies::getMoviesInfo($movie_data, 'video_image_thumb'), App\Movies::getMoviesInfo($movie_data, 'video_image')) }}"
                                                         alt="{{ App\Movies::getMoviesInfo($movie_data, 'video_title') }}"
                                                         title="Movies-{{ App\Movies::getMoviesInfo($movie_data, 'video_title') }}">
                                                 </div>

@@ -633,8 +633,11 @@ Route::post('promotions/campaigns/{id}/resume', 'UserPromotionController@resumeC
 // User Film Uploads
 Route::get('user/films', 'UserFilmController@index');
 Route::get('user/films/upload', 'UserFilmController@create');
+Route::get('user/films/{id}/edit', 'UserFilmController@edit');
 Route::get('user/films/find_imdb_movie', 'UserFilmController@findImdbMovie');
 Route::post('user/films/store', 'UserFilmController@store');
+Route::put('user/films/{id}', 'UserFilmController@update');
+Route::post('user/films/{id}/update', 'UserFilmController@update');
 Route::delete('user/films/{id}/delete', 'UserFilmController@destroy');
 Route::post('user/films/{id}/delete', 'UserFilmController@destroy'); // fallback for non-JS
 

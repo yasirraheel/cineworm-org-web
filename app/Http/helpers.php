@@ -32,6 +32,25 @@ if (! function_exists('live_tv_thumb_url')) {
     }
 }
 
+if (! function_exists('movie_poster_url')) {
+    /**
+     * Resolve a movie poster consistently for local paths, remote URLs and
+     * legacy records where only one of the two image columns was populated.
+     */
+    function movie_poster_url($path, $fallback = null)
+    {
+        $path = trim((string) ($path ?: $fallback));
+
+        if ($path === '' || strtolower($path) === 'na') {
+            return URL::asset('site_assets/images/poster_placeholder.png');
+        }
+
+        return preg_match('/^https?:\/\//i', $path)
+            ? $path
+            : URL::to('/' . ltrim($path, '/'));
+    }
+}
+
 if (! function_exists('set_tmdb_language')) {
 
     function set_tmdb_language()

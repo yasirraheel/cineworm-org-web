@@ -4,6 +4,13 @@
 @section('head_url', Request::url())
 
 @section('content')
+@php
+    $isEditing = isset($film) && $film;
+    $formVideoType = in_array(($film->video_type ?? ''), ['YouTube', 'Vimeo'], true) ? 'HLS' : ($film->video_type ?? '');
+    $filmReleaseDate = $isEditing && $film->release_date ? date('Y-m-d', (int) $film->release_date) : '';
+    $existingPoster = $isEditing ? movie_poster_url($film->video_image, $film->video_image_thumb) : '';
+    $selectedFilmGenres = $isEditing ? array_filter(explode(',', (string) $film->movie_genre_id)) : [];
+@endphp
 <link rel="stylesheet" href="{{ URL::asset('site_assets/css/nice-select.css') }}">
 <style>
     .cine-upload-page { color: #fff; }
@@ -92,8 +99,8 @@
     <div class="breadcrumb-section bg-xs" style="background-image:url('{{ URL::asset('site_assets/images/breadcrum-bg.jpg') }}')">
         <div class="container-fluid">
             <div class="row"><div class="col-xl-12">
-                <h2>Upload Film</h2>
-                <nav id="breadcrumbs"><ul><li><a href="{{ URL::to('/') }}">Home</a></li><li><a href="{{ URL::to('dashboard') }}">Dashboard</a></li><li>Upload Film</li></ul></nav>
+                <h2>{{ $isEditing ? 'Edit Film' : 'Upload Film' }}</h2>
+                <nav id="breadcrumbs"><ul><li><a href="{{ URL::to('/') }}">Home</a></li><li><a href="{{ URL::to('dashboard') }}">Dashboard</a></li><li>{{ $isEditing ? 'Edit Film' : 'Upload Film' }}</li></ul></nav>
             </div></div>
         </div>
     </div>
@@ -101,32 +108,33 @@
     <div class="vfx-item-ptb">
         <div class="container-fluid">
             <div class="cine-upload-hero">
-                <h1>Share your film with Cineworm</h1>
-                <p>Submit the film details and source below. Our team will review it before it goes live.</p>
+                <h1>{{ $isEditing ? 'Update your film' : 'Share your film with Cineworm' }}</h1>
+                <p>{{ $isEditing ? 'Update the details below. Your changes will be reviewed before they go live.' : 'Submit the film details and source below. Our team will review it before it goes live.' }}</p>
             </div>
 
             @if($errors->any())
                 <div class="cine-upload-error"><strong>Please check the following:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
             @endif
 
-            <form method="POST" action="{{ URL::to('user/films/store') }}" id="movie_form" enctype="multipart/form-data">
+            <form method="POST" action="{{ $isEditing ? URL::to('user/films/'.$film->id) : URL::to('user/films/store') }}" id="movie_form" enctype="multipart/form-data">
                 @csrf
+                @if($isEditing) @method('PUT') <input type="hidden" name="film_id" value="{{ $film->id }}"> @endif
                 <input type="hidden" name="creator_currency" value="{{ getcong('currency_code') ?: 'USD' }}">
 
                 <div class="cine-upload-layout">
                     <main>
                         <section class="cine-upload-card">
                             <h3 class="cine-upload-section-title"><i class="fa fa-film"></i> Film details <span></span></h3>
-                            <div class="cine-upload-field"><label for="video_title">Film title <em>*</em></label><input id="video_title" name="video_title" value="{{ old('video_title') }}" maxlength="255" required placeholder="Enter the title of your film"><small class="cine-upload-help">Use the official title viewers should see.</small></div>
+                            <div class="cine-upload-field"><label for="video_title">Film title <em>*</em></label><input id="video_title" name="video_title" value="{{ old('video_title', $film->video_title ?? '') }}" maxlength="255" required placeholder="Enter the title of your film"><small class="cine-upload-help">Use the official title viewers should see.</small></div>
                             <div class="row">
-                                <div class="col-md-6 cine-upload-field"><label for="imdb_id">IMDb ID or URL</label><input id="imdb_id" name="imdb_id" value="{{ old('imdb_id') }}" maxlength="2000" placeholder="tt1234567 or IMDb URL"></div>
-                                <div class="col-md-3 cine-upload-field"><label for="imdb_rating">IMDb rating</label><input type="number" id="imdb_rating" name="imdb_rating" value="{{ old('imdb_rating') }}" min="0" max="10" step="0.1" placeholder="0.0 - 10.0"></div>
-                                <div class="col-md-3 cine-upload-field"><label for="imdb_votes">IMDb votes</label><input type="number" id="imdb_votes" name="imdb_votes" value="{{ old('imdb_votes') }}" min="0" step="1" placeholder="0"></div>
+                                <div class="col-md-6 cine-upload-field"><label for="imdb_id">IMDb ID or URL</label><input id="imdb_id" name="imdb_id" value="{{ old('imdb_id', $film->imdb_id ?? '') }}" maxlength="2000" placeholder="tt1234567 or IMDb URL"></div>
+                                <div class="col-md-3 cine-upload-field"><label for="imdb_rating">IMDb rating</label><input type="number" id="imdb_rating" name="imdb_rating" value="{{ old('imdb_rating', $film->imdb_rating ?? '') }}" min="0" max="10" step="0.1" placeholder="0.0 - 10.0"></div>
+                                <div class="col-md-3 cine-upload-field"><label for="imdb_votes">IMDb votes</label><input type="number" id="imdb_votes" name="imdb_votes" value="{{ old('imdb_votes', $film->imdb_votes ?? '') }}" min="0" step="1" placeholder="0"></div>
                             </div>
-                            <div class="cine-upload-field"><label for="elm1">Description <em>*</em></label><textarea id="elm1" name="video_description" required placeholder="Tell viewers what this film is about...">{{ old('video_description') }}</textarea></div>
+                            <div class="cine-upload-field"><label for="elm1">Description <em>*</em></label><textarea id="elm1" name="video_description" required placeholder="Tell viewers what this film is about...">{{ old('video_description', stripslashes($film->video_description ?? '')) }}</textarea></div>
                             <div class="row">
-                                @php($selected_genres = (array) old('genres', []))
-                                <div class="col-md-6 cine-upload-field"><label for="movie_language">Language <em>*</em></label><select class="selectpicker show-menu-arrow wide" id="movie_language" name="movie_language" required><option value="">Select language</option>@foreach($language_list as $lang)<option value="{{ $lang->id }}" @selected(old('movie_language') == $lang->id)>{{ $lang->language_name }}</option>@endforeach</select></div>
+                                @php($selected_genres = (array) old('genres', $selectedFilmGenres))
+                                <div class="col-md-6 cine-upload-field"><label for="movie_language">Language <em>*</em></label><select class="selectpicker show-menu-arrow wide" id="movie_language" name="movie_language" required><option value="">Select language</option>@foreach($language_list as $lang)<option value="{{ $lang->id }}" @selected(old('movie_language', $film->movie_lang_id ?? '') == $lang->id)>{{ $lang->language_name }}</option>@endforeach</select></div>
                                 <div class="col-md-6 cine-upload-field"><label for="genre_picker_trigger">Genre(s) <em>*</em></label><div class="cine-upload-multiselect" id="genre_picker"><button type="button" class="cine-upload-multiselect-trigger" id="genre_picker_trigger" aria-expanded="false"><span data-genre-label>Select genre(s)</span><i class="fa fa-chevron-down"></i></button><div class="cine-upload-multiselect-menu" role="listbox">@foreach($genre_list as $genre)<label class="cine-upload-multiselect-option"><input type="checkbox" name="genres[]" value="{{ $genre->id }}" @checked(in_array((string) $genre->id, array_map('strval', $selected_genres), true))><span><i class="fa fa-check"></i></span><span>{{ $genre->genre_name }}</span></label>@endforeach</div></div><small class="cine-upload-help">Select at least one genre.</small></div>
                             </div>
                         </section>
@@ -134,39 +142,39 @@
                         <section class="cine-upload-card">
                             <h3 class="cine-upload-section-title"><i class="fa fa-info-circle"></i> Film metadata <span></span></h3>
                             <div class="row">
-                                <div class="col-md-6 cine-upload-field"><label for="actors">Actors</label><input id="actors" name="actors" value="{{ old('actors') }}" maxlength="2000" placeholder="Actor names, separated by commas"><small class="cine-upload-help">Optional. Add the main cast viewers should see.</small></div>
-                                <div class="col-md-6 cine-upload-field"><label for="director">Director(s)</label><input id="director" name="director" value="{{ old('director') }}" maxlength="2000" placeholder="Director names, separated by commas"></div>
+                                <div class="col-md-6 cine-upload-field"><label for="actors">Actors</label><input id="actors" name="actors" value="{{ old('actors', $actor_names ?? '') }}" maxlength="2000" placeholder="Actor names, separated by commas"><small class="cine-upload-help">Optional. Add the main cast viewers should see.</small></div>
+                                <div class="col-md-6 cine-upload-field"><label for="director">Director(s)</label><input id="director" name="director" value="{{ old('director', $director_names ?? '') }}" maxlength="2000" placeholder="Director names, separated by commas"></div>
                             </div>
                             <div class="row">
-                                <div class="col-md-6 cine-upload-field"><label for="writer">Writer(s)</label><input id="writer" name="writer" value="{{ old('writer') }}" maxlength="2000" placeholder="Writer names, separated by commas"></div>
-                                <div class="col-md-6 cine-upload-field"><label for="production_company">Production company/companies</label><input id="production_company" name="production_company" value="{{ old('production_company') }}" maxlength="2000" placeholder="Production company names, separated by commas"></div>
+                                <div class="col-md-6 cine-upload-field"><label for="writer">Writer(s)</label><input id="writer" name="writer" value="{{ old('writer', $film->writer ?? '') }}" maxlength="2000" placeholder="Writer names, separated by commas"></div>
+                                <div class="col-md-6 cine-upload-field"><label for="production_company">Production company/companies</label><input id="production_company" name="production_company" value="{{ old('production_company', $film->production_company ?? '') }}" maxlength="2000" placeholder="Production company names, separated by commas"></div>
                             </div>
                             <div class="row">
-                                <div class="col-md-6 cine-upload-field"><label for="funding_url">Donation / funding URL</label><input type="url" id="funding_url" name="funding_url" value="{{ old('funding_url') }}" maxlength="2000" placeholder="https://..."><small class="cine-upload-help">Optional support link shown on the film page.</small></div>
-                                <div class="col-md-6 cine-upload-field"><label for="webpage_url">Official website URL</label><input type="url" id="webpage_url" name="webpage_url" value="{{ old('webpage_url') }}" maxlength="2000" placeholder="https://..."></div>
+                                <div class="col-md-6 cine-upload-field"><label for="funding_url">Donation / funding URL</label><input type="url" id="funding_url" name="funding_url" value="{{ old('funding_url', $film->funding_url ?? '') }}" maxlength="2000" placeholder="https://..."><small class="cine-upload-help">Optional support link shown on the film page.</small></div>
+                                <div class="col-md-6 cine-upload-field"><label for="webpage_url">Official website URL</label><input type="url" id="webpage_url" name="webpage_url" value="{{ old('webpage_url', $film->webpage_url ?? '') }}" maxlength="2000" placeholder="https://..."></div>
                             </div>
                             <div class="row">
-                                <div class="col-md-4 cine-upload-field"><label for="content_rating">Content rating</label><input id="content_rating" name="content_rating" value="{{ old('content_rating') }}" maxlength="30" placeholder="e.g. 16+"></div>
-                                <div class="col-md-4 cine-upload-field"><label for="duration">Duration</label><input id="duration" name="duration" value="{{ old('duration') }}" maxlength="50" placeholder="e.g. 1h 35m"></div>
-                                <div class="col-md-4 cine-upload-field"><label for="release_date">Release date</label><input type="date" id="release_date" name="release_date" value="{{ old('release_date') }}"></div>
+                                <div class="col-md-4 cine-upload-field"><label for="content_rating">Content rating</label><input id="content_rating" name="content_rating" value="{{ old('content_rating', $film->content_rating ?? '') }}" maxlength="30" placeholder="e.g. 16+"></div>
+                                <div class="col-md-4 cine-upload-field"><label for="duration">Duration</label><input id="duration" name="duration" value="{{ old('duration', $film->duration ?? '') }}" maxlength="50" placeholder="e.g. 1h 35m"></div>
+                                <div class="col-md-4 cine-upload-field"><label for="release_date">Release date</label><input type="date" id="release_date" name="release_date" value="{{ old('release_date', $filmReleaseDate) }}"></div>
                             </div>
                         </section>
 
                         <section class="cine-upload-card">
                             <h3 class="cine-upload-section-title"><i class="fa fa-shield"></i> Rights and access <span></span></h3>
                             <div class="cine-upload-field"><label>Film ownership <em>*</em></label>
-                                <div class="cine-upload-toggle-card"><span class="cine-upload-toggle-copy"><strong>I own this film</strong><small>Turn this on only if you own the rights to the film.</small></span><label class="cine-upload-switch" for="is_owner_toggle"><input type="hidden" name="is_owner" value="0"><input type="checkbox" name="is_owner" id="is_owner_toggle" value="1" @checked((string) old('is_owner', '0') === '1')><span class="cine-upload-switch-track"></span><span class="cine-upload-switch-state">Off</span></label></div>
+                            <div class="cine-upload-toggle-card"><span class="cine-upload-toggle-copy"><strong>I own this film</strong><small>Turn this on only if you own the rights to the film.</small></span><label class="cine-upload-switch" for="is_owner_toggle"><input type="hidden" name="is_owner" value="0"><input type="checkbox" name="is_owner" id="is_owner_toggle" value="1" @checked((string) old('is_owner', $film->is_owner ?? '0') === '1')><span class="cine-upload-switch-track"></span><span class="cine-upload-switch-state">Off</span></label></div>
                             </div>
                             <div class="cine-upload-field"><label>Viewer access <em>*</em></label>
                                 <input type="hidden" name="creator_sale_enabled" value="0">
                                 @if($canSellCreatorFilms)
-                                    <div class="cine-upload-toggle-card"><span class="cine-upload-toggle-copy"><strong>Paid film</strong><small>Only active paid subscribers can charge viewers. Admin approval is required before the film is listed in Cinex.</small></span><label class="cine-upload-switch" for="creator_sale_toggle"><input type="checkbox" name="creator_sale_enabled" id="creator_sale_toggle" value="1" @checked((string) old('creator_sale_enabled', '0') === '1')><span class="cine-upload-switch-track"></span><span class="cine-upload-switch-state">Off</span></label></div>
+                                    <div class="cine-upload-toggle-card"><span class="cine-upload-toggle-copy"><strong>Paid film</strong><small>Only active paid subscribers can charge viewers. Admin approval is required before the film is listed in Cinex.</small></span><label class="cine-upload-switch" for="creator_sale_toggle"><input type="checkbox" name="creator_sale_enabled" id="creator_sale_toggle" value="1" @checked((string) old('creator_sale_enabled', $film->creator_sale_enabled ?? '0') === '1')><span class="cine-upload-switch-track"></span><span class="cine-upload-switch-state">Off</span></label></div>
                                 @else
                                     <div class="cine-upload-toggle-card is-disabled"><span class="cine-upload-toggle-copy"><strong>Paid film unavailable</strong><small>An active paid subscription is required before you can charge viewers. You can still submit this film for free.</small></span><span class="cine-upload-switch-state">Free only</span></div>
                                 @endif
                             <div id="creator_sale_options" class="cine-upload-sale-options">
-                                <div class="cine-upload-field"><label for="creator_price">Viewer price <em>*</em></label><input type="number" id="creator_price" name="creator_price" min="0.01" step="0.01" value="{{ old('creator_price') }}" placeholder="e.g. 4.99"><small class="cine-upload-help">Currency: {{ getcong('currency_code') ?: 'USD' }}. Paid films must use a public Google Drive source.</small></div>
-                                <div class="cine-upload-field"><label for="creator_trailer_url">Free trailer URL</label><input type="url" id="creator_trailer_url" name="creator_trailer_url" value="{{ old('creator_trailer_url') }}" placeholder="https://youtube.com/... or https://vimeo.com/..."><small class="cine-upload-help">Optional preview viewers can watch before purchase.</small></div>
+                                <div class="cine-upload-field"><label for="creator_price">Viewer price <em>*</em></label><input type="number" id="creator_price" name="creator_price" min="0.01" step="0.01" value="{{ old('creator_price', $film->creator_price ?? '') }}" placeholder="e.g. 4.99"><small class="cine-upload-help">Currency: {{ getcong('currency_code') ?: 'USD' }}. Paid films must use a public Google Drive source.</small></div>
+                                <div class="cine-upload-field"><label for="creator_trailer_url">Free trailer URL</label><input type="url" id="creator_trailer_url" name="creator_trailer_url" value="{{ old('creator_trailer_url', $film->creator_trailer_url ?? '') }}" placeholder="https://youtube.com/... or https://vimeo.com/..."><small class="cine-upload-help">Optional preview viewers can watch before purchase.</small></div>
                             </div></div>
                         </section>
                     </main>
@@ -175,9 +183,9 @@
                         <section class="cine-upload-card">
                             <h3 class="cine-upload-section-title"><i class="fa fa-link"></i> Video source <span></span></h3>
                             <div class="cine-upload-note"><i class="fa fa-info-circle"></i><span>Use a source link that the admin team can access. Paid films must be public Google Drive files.</span></div>
-                            <div class="cine-upload-field"><label for="video_type">Source type <em>*</em></label><select class="selectpicker show-menu-arrow wide" id="video_type" name="video_type" required><option value="">Select source type</option><option value="URL" @selected(old('video_type') === 'URL')>Direct MP4 URL</option><option value="GoogleDrive" @selected(old('video_type') === 'GoogleDrive')>Google Drive</option><option value="HLS" @selected(old('video_type') === 'HLS')>HLS / YouTube / Vimeo</option></select></div>
-                            <div class="cine-upload-field"><label for="video_url">Video URL <em>*</em></label><input type="url" id="video_url" name="video_url" value="{{ old('video_url') }}" required placeholder="https://..."><small class="cine-upload-help">Make sure the link is active before submitting.</small></div>
-                            <div class="cine-upload-field"><label for="poster_link">Poster URL</label><input type="url" id="poster_link" name="poster_link" value="{{ old('poster_link') }}" placeholder="https://example.com/poster.jpg"><div class="cine-upload-file-picker"><label for="poster_file" class="vfx-item-btn-danger text-uppercase cine-upload-file-button"><i class="fa fa-upload"></i> Upload poster</label><span id="poster_file_name" class="cine-upload-file-name">No file selected</span><input id="poster_file" name="poster_file" class="cine-upload-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><div id="poster_preview" class="cine-upload-poster-preview"><img id="poster_preview_image" src="" alt="Poster preview"></div></div><small class="cine-upload-help">Optional. Use a public URL or upload JPG, PNG or WebP (maximum 5 MB). If both are provided, the uploaded poster is used.</small></div>
+                            <div class="cine-upload-field"><label for="video_type">Source type <em>*</em></label><select class="selectpicker show-menu-arrow wide" id="video_type" name="video_type" required><option value="">Select source type</option><option value="URL" @selected(old('video_type', $formVideoType) === 'URL')>Direct MP4 URL</option><option value="GoogleDrive" @selected(old('video_type', $formVideoType) === 'GoogleDrive')>Google Drive</option><option value="HLS" @selected(old('video_type', $formVideoType) === 'HLS')>HLS / YouTube / Vimeo</option></select></div>
+                            <div class="cine-upload-field"><label for="video_url">Video URL <em>*</em></label><input type="url" id="video_url" name="video_url" value="{{ old('video_url', $film->video_url ?? '') }}" required placeholder="https://..."><small class="cine-upload-help">Make sure the link is active before submitting.</small></div>
+                            <div class="cine-upload-field"><label for="poster_link">Poster URL</label><input type="url" id="poster_link" name="poster_link" value="{{ old('poster_link') }}" placeholder="https://example.com/poster.jpg"><div class="cine-upload-file-picker"><label for="poster_file" class="vfx-item-btn-danger text-uppercase cine-upload-file-button"><i class="fa fa-upload"></i> Upload poster</label><span id="poster_file_name" class="cine-upload-file-name">No file selected</span><input id="poster_file" name="poster_file" class="cine-upload-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><div id="poster_preview" class="cine-upload-poster-preview{{ $existingPoster ? ' is-visible' : '' }}"><img id="poster_preview_image" src="{{ $existingPoster }}" alt="Poster preview"></div></div><small class="cine-upload-help">Optional. Use a public URL or upload JPG, PNG or WebP (maximum 5 MB). If both are provided, the uploaded poster is used. If left blank, YouTube posters are captured automatically.</small></div>
                         </section>
                         <section class="cine-upload-card">
                             <h3 class="cine-upload-section-title"><i class="fa fa-check-circle"></i> Before you submit <span></span></h3>
@@ -185,7 +193,7 @@
                         </section>
                     </aside>
                 </div>
-                <div class="cine-upload-actions"><a class="vfx-item-btn-danger text-uppercase cine-upload-back" href="{{ URL::to('user/films') }}"><i class="fa fa-arrow-left"></i> Cancel and go back</a><button type="submit" class="vfx-item-btn-danger text-uppercase cine-upload-submit"><i class="fa fa-paper-plane"></i> Submit film for review</button></div>
+                <div class="cine-upload-actions"><a class="vfx-item-btn-danger text-uppercase cine-upload-back" href="{{ URL::to('user/films') }}"><i class="fa fa-arrow-left"></i> Cancel and go back</a><button type="submit" class="vfx-item-btn-danger text-uppercase cine-upload-submit"><i class="fa fa-{{ $isEditing ? 'save' : 'paper-plane' }}"></i> {{ $isEditing ? 'Save changes and submit for review' : 'Submit film for review' }}</button></div>
             </form>
         </div>
     </div>

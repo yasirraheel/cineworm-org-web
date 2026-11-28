@@ -84,6 +84,29 @@ class UserFilmController extends Controller
         return view('pages.user.films.create', compact('genre_list', 'language_list', 'actor_list', 'director_list', 'canSellCreatorFilms', 'page_title'));
     }
 
+    // ── Edit an existing submission ───────────────────────────────────────
+    public function edit($id)
+    {
+        if ($redirect = $this->ensureFilmUploadAccess()) {
+            return $redirect;
+        }
+
+        $film = Movies::where('id', $id)->where('added_by', Auth::id())->firstOrFail();
+        $genre_list    = Genres::orderBy('genre_name')->get();
+        $language_list = Language::orderBy('language_name')->get();
+        $actor_list    = ActorDirector::where('ad_type', 'actor')->orderBy('ad_name')->get();
+        $director_list = ActorDirector::where('ad_type', 'director')->orderBy('ad_name')->get();
+        $actor_names   = ActorDirector::whereIn('id', array_filter(explode(',', (string) $film->actor_id)))->pluck('ad_name')->implode(', ');
+        $director_names = ActorDirector::whereIn('id', array_filter(explode(',', (string) $film->director_id)))->pluck('ad_name')->implode(', ');
+        $canSellCreatorFilms = Auth::user()->hasPaidSubscription();
+        $page_title = 'Edit Film';
+
+        return view('pages.user.films.create', compact(
+            'film', 'genre_list', 'language_list', 'actor_list', 'director_list',
+            'actor_names', 'director_names', 'canSellCreatorFilms', 'page_title'
+        ));
+    }
+
     public function findImdbMovie(Request $request)
     {
         if ($redirect = $this->ensureFilmUploadAccess()) {
@@ -121,13 +144,20 @@ class UserFilmController extends Controller
             'director' => 'nullable|string|max:2000',
             'writer' => 'nullable|string|max:2000',
             'production_company' => 'nullable|string|max:2000',
-            'creator_price' => 'nullable|numeric|min:0.01',
+            // Free films legitimately store a zero price. Paid-film pricing
+            // is validated below only when the paid toggle is enabled.
+            'creator_price' => 'nullable|numeric|min:0',
             'creator_trailer_url' => 'nullable|url|max:2000',
         ]);
 
         if ($validator->fails()) {
             return redirect()->back()->withErrors($validator->messages())->withInput();
         }
+
+        $editingFilmId = $request->input('film_id');
+        $editingFilm = $editingFilmId
+            ? Movies::where('id', $editingFilmId)->where('added_by', Auth::id())->firstOrFail()
+            : null;
 
         // ── Resolve actors ────────────────────────────────────────────────
         $actorIds    = [];
@@ -162,9 +192,9 @@ class UserFilmController extends Controller
         // Auto-detect YouTube / Vimeo
         if (stripos($video_url, 'youtube.com') !== false || stripos($video_url, 'youtu.be') !== false) {
             $video_type = 'YouTube';
-            parse_str(parse_url($video_url, PHP_URL_QUERY), $q);
-            if (!empty($q['v'])) {
-                $video_image = 'https://img.youtube.com/vi/' . $q['v'] . '/hqdefault.jpg';
+            $youtubeId = $this->extractYoutubeVideoId($video_url);
+            if ($youtubeId) {
+                $video_image = 'https://img.youtube.com/vi/' . $youtubeId . '/hqdefault.jpg';
             }
         } elseif (stripos($video_url, 'vimeo.com') !== false) {
             $video_type = 'Vimeo';
@@ -175,6 +205,11 @@ class UserFilmController extends Controller
 
         $isOwner = (int) $request->input('is_owner', 0) === 1;
         $creatorSaleEnabled = $request->boolean('creator_sale_enabled');
+        if ($editingFilm && $editingFilm->creator_sale_enabled && !$creatorSaleEnabled && !Auth::user()->hasPaidSubscription()) {
+            return redirect()->back()
+                ->withErrors(['creator_sale_enabled' => 'An active paid subscription is required to edit an existing paid film.'])
+                ->withInput();
+        }
         if ($creatorSaleEnabled && !$isOwner) {
             return redirect()->back()
                 ->withErrors(['creator_sale_enabled' => 'Only the film owner can sell a film.'])
@@ -205,8 +240,10 @@ class UserFilmController extends Controller
                 ->withInput();
         }
 
-        $movie = new Movies();
-        $movie->added_by          = Auth::id();
+        $movie = $editingFilm ?: new Movies();
+        if (!$movie->exists) {
+            $movie->added_by = Auth::id();
+        }
         $movie->video_title       = addslashes(trim($request->video_title));
         $movie->video_slug        = Str::slug($request->video_title, '-');
         $movie->video_description = addslashes(trim($request->video_description ?? ''));
@@ -232,7 +269,7 @@ class UserFilmController extends Controller
         $movie->duration          = $request->duration ?? '';
         $movie->release_date      = $request->filled('release_date') ? strtotime($request->release_date) : null;
         $movie->file_id           = $fileId;
-        $movie->status            = 0; // Pending admin approval
+        $movie->status            = 0; // Every user edit returns to admin review.
 
         // Multi-quality URLs
         $movie->video_url_480  = $request->video_url_480  ?? '';
@@ -285,8 +322,16 @@ class UserFilmController extends Controller
 
         $movie->save();
 
-        \Session::flash('flash_message', 'Your film has been submitted for review. It will go live once approved by our team.');
+        \Session::flash('flash_message', $editingFilm
+            ? 'Your film changes were saved and sent for review.'
+            : 'Your film has been submitted for review. It will go live once approved by our team.');
         return redirect('user/films');
+    }
+
+    public function update($id, Request $request)
+    {
+        $request->merge(['film_id' => $id]);
+        return $this->store($request);
     }
 
     private function extractGoogleDriveFileId(string $url): ?string
@@ -301,6 +346,30 @@ class UserFilmController extends Controller
         foreach ($patterns as $pattern) {
             if (preg_match($pattern, $url, $matches) && !empty($matches[1])) {
                 return trim($matches[1]);
+            }
+        }
+
+        return null;
+    }
+
+    private function extractYoutubeVideoId(string $url): ?string
+    {
+        $parts = parse_url(trim($url));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = trim((string) ($parts['path'] ?? ''), '/');
+
+        if (str_contains($host, 'youtu.be')) {
+            return $path !== '' ? preg_replace('/[^A-Za-z0-9_-].*$/', '', $path) : null;
+        }
+
+        if (str_contains($host, 'youtube.com')) {
+            parse_str((string) ($parts['query'] ?? ''), $query);
+            if (!empty($query['v'])) {
+                return preg_replace('/[^A-Za-z0-9_-].*$/', '', (string) $query['v']);
+            }
+
+            if (preg_match('#^(?:embed|shorts|live)/([^/?]+)#i', $path, $matches)) {
+                return $matches[1];
             }
         }
 

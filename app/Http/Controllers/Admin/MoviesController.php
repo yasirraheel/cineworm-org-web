@@ -200,6 +200,13 @@ class MoviesController extends MainAdminController
             // Generate the video slug
             $video_slug = Str::slug($inputs['video_title'], '-', null);
 
+            // An explicit poster selected in the admin form must always win
+            // over an automatically detected video thumbnail or screenshot.
+            // On edit, video_image is already populated with the current
+            // poster, so a failed screenshot must never erase it.
+            $hasExplicitPoster = trim((string) ($inputs['poster_link'] ?? '')) !== ''
+                || trim((string) ($inputs['video_image'] ?? '')) !== '';
+
             // Fill in movie object data
             $movie_obj->funding_url = $inputs['funding_url'];
             $movie_obj->movie_lang_id = 0;
@@ -233,6 +240,9 @@ class MoviesController extends MainAdminController
                 $movie_obj->video_image = $posterValue;
                 $movie_obj->video_image_thumb = $posterValue;
 
+            } elseif (!empty($inputs['video_image'])) {
+                $movie_obj->video_image = $inputs['video_image'];
+                $movie_obj->video_image_thumb = $inputs['video_image_thumb'] ?? $inputs['video_image'];
             } elseif ($video_image) {
                 // Use the extracted thumbnail (YouTube, Vimeo, or default image)
                 $movie_obj->video_image = $video_image;
@@ -326,7 +336,7 @@ class MoviesController extends MainAdminController
             }
 
 
-            if($video_type =='GoogleDrive'){
+            if($video_type =='GoogleDrive' && !$hasExplicitPoster){
 
                 $screenshotResult = $this->store_generateScreenshot($fileId);
 
@@ -334,34 +344,24 @@ class MoviesController extends MainAdminController
                      $movie_obj->video_image = $screenshotResult['path'];
                      $movie_obj->video_image_thumb = $screenshotResult['path'];
                 } else {
-                     // Screenshot failed, use default images
-                     $settings = \App\Settings::findOrFail('1');
-
-                     if (!empty($settings->site_default_movie_poster)) {
-                         $poster = $settings->site_default_movie_poster;
-                         if (filter_var($poster, FILTER_VALIDATE_URL)) {
-                             $poster = parse_url($poster, PHP_URL_PATH);
-                         }
-                         $poster = ltrim($poster, '/');
-                         $movie_obj->video_image = $poster;
-                     } else {
-                         $movie_obj->video_image = 'NA';
-                     }
-
-                     if (!empty($settings->site_default_movie_thumb)) {
-                         $thumb = $settings->site_default_movie_thumb;
-                         if (filter_var($thumb, FILTER_VALIDATE_URL)) {
-                             $thumb = parse_url($thumb, PHP_URL_PATH);
-                         }
-                         $thumb = ltrim($thumb, '/');
-                         $movie_obj->video_image_thumb = $thumb;
-                     } else {
-                         $movie_obj->video_image_thumb = 'NA';
+                     // Screenshot failure is non-fatal. Keep the existing
+                     // poster when editing; only new records receive the
+                     // configured fallback so they remain visible on home.
+                     if (!$movie_obj->exists || empty($movie_obj->video_image)) {
+                         $settings = \App\Settings::findOrFail('1');
+                         $movie_obj->video_image = !empty($settings->site_default_movie_poster)
+                             ? ltrim((string) $settings->site_default_movie_poster, '/')
+                             : 'site_assets/images/poster_placeholder.png';
+                         $movie_obj->video_image_thumb = !empty($settings->site_default_movie_thumb)
+                             ? ltrim((string) $settings->site_default_movie_thumb, '/')
+                             : $movie_obj->video_image;
+                     } elseif (empty($movie_obj->video_image_thumb)) {
+                         $movie_obj->video_image_thumb = $movie_obj->video_image;
                      }
 
                      $errorMsg = $screenshotResult['error'] ?? 'Unknown error';
                      \Log::error("Screenshot generation failed: " . $errorMsg);
-                     Session::flash('flash_message', trans('words.added') . ' but screenshot failed. Error: ' . $errorMsg . ' Used default images.');
+                     Session::flash('flash_message', trans('words.added') . ' but screenshot failed. Existing/default poster kept.');
                 }
 
                 $movie_obj->save();
@@ -613,12 +613,22 @@ class MoviesController extends MainAdminController
     private function getVideoThumbnail($video_url)
 {
     $thumbnail_url = '';
+    $video_id = null;
 
     // Check if it's a YouTube URL
     if (strpos($video_url, 'youtube.com') !== false || strpos($video_url, 'youtu.be') !== false) {
-        parse_str(parse_url($video_url, PHP_URL_QUERY), $query);
-        if (isset($query['v'])) {
-            $video_id = $query['v'];
+        $parts = parse_url(trim($video_url));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = trim((string) ($parts['path'] ?? ''), '/');
+        parse_str((string) ($parts['query'] ?? ''), $query);
+        if (strpos($host, 'youtu.be') !== false && $path !== '') {
+            $video_id = preg_replace('/[^A-Za-z0-9_-].*$/', '', $path);
+        } elseif (!empty($query['v'])) {
+            $video_id = preg_replace('/[^A-Za-z0-9_-].*$/', '', (string) $query['v']);
+        } elseif (preg_match('#^(?:embed|shorts|live)/([^/?]+)#i', $path, $matches)) {
+            $video_id = $matches[1];
+        }
+        if ($video_id) {
             $thumbnail_url = 'https://img.youtube.com/vi/' . $video_id . '/hqdefault.jpg';
         }
     }
@@ -637,7 +647,7 @@ class MoviesController extends MainAdminController
     }
 
     // Save the thumbnail to local storage with a unique name
-    if ($thumbnail_url) {
+    if ($thumbnail_url && $video_id) {
         $thumbnail_dir = public_path('video-thumbnails');
         if (!\File::exists($thumbnail_dir)) {
             \File::makeDirectory($thumbnail_dir, 0755, true);

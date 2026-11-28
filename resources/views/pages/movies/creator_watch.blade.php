@@ -12,7 +12,7 @@
                 <a href="{{ route('creator-films.show', ['slug' => $movie->video_slug, 'id' => $movie->id]) }}">Back to film</a>
             </div>
             <video controls playsinline preload="metadata" style="width:100%;max-height:75vh;background:#000;"
-                   poster="{{ URL::to('/' . ($movie->video_image ?: 'site_assets/images/poster_placeholder.png')) }}">
+                   poster="{{ movie_poster_url($movie->video_image, $movie->video_image_thumb) }}">
                 <source src="{{ route('creator-films.stream', $movie->id) }}" type="video/mp4">
                 Your browser does not support video playback.
             </video>

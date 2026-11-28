@@ -26,7 +26,7 @@
                                             <img src="{{ URL::asset('site_assets/images/ic-premium.svg?v=3') }}" alt="premium" title="premium">
                                         </div>
                                         <span class="video-item-content">{{ Str::limit(stripslashes($film->video_title), 20) }}</span>
-                                        <img src="{{ URL::to('/' . ($film->video_image_thumb ?: 'site_assets/images/poster_placeholder.png')) }}"
+                                        <img src="{{ movie_poster_url($film->video_image_thumb, $film->video_image) }}"
                                             alt="{{ stripslashes($film->video_title) }}"
                                             title="{{ stripslashes($film->video_title) }}"
                                             onerror="this.src='{{ URL::asset('site_assets/images/poster_placeholder.png') }}';">

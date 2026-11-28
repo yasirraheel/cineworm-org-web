@@ -776,7 +776,7 @@
                                   title="{{ $info->video_title }}">
                                   <div class="video-img">
                                       <span class="video-item-content">{{ $info->video_title }}</span>
-                                      <img src="{{ URL::to('/' . $info->video_image) }}"
+                                      <img src="{{ movie_poster_url($info->video_image, $info->video_image_thumb) }}"
                                           alt="{{ $info->video_title }}"
                                           title="Movies-{{ $info->video_title }}">
                                   </div>
@@ -801,7 +801,7 @@
                                       title="{{ $info->video_title }}">
                                       <div class="video-img">
                                           <span class="video-item-content">{{ $info->video_title }}</span>
-                                          <img src="{{ URL::to('/' . $info->video_image) }}"
+                                          <img src="{{ movie_poster_url($info->video_image, $info->video_image_thumb) }}"
                                               alt="{{ $info->video_title }}"
                                               title="Episodes-{{ $info->video_title }}">
                                       </div>
@@ -823,7 +823,7 @@
                                       title="{{ $info->video_title }}">
                                       <div class="video-img">
                                           <span class="video-item-content">{{ $info->video_title }}</span>
-                                          <img src="{{ URL::to('/' . $info->video_image) }}"
+                                          <img src="{{ movie_poster_url($info->video_image, $info->video_image_thumb) }}"
                                               alt="{{ $info->video_title }}"
                                               title="Sports-{{ $info->video_title }}">
                                       </div>

@@ -17,7 +17,7 @@
 @endif
 
 
-@section('head_image', URL::to('/' . $movies_info->video_image))
+@section('head_image', movie_poster_url($movies_info->video_image, $movies_info->video_image_thumb))
 
 @section('head_url', Request::url())
 
@@ -137,7 +137,7 @@
                         <!-- End Social Media Icon Popup -->
 
                         <div class="dtl-poster-img">
-                            <img src="{{ URL::to('/' . $movies_info->video_image) }}"
+                            <img src="{{ movie_poster_url($movies_info->video_image, $movies_info->video_image_thumb) }}"
                                 alt="{{ stripslashes($movies_info->video_title) }}"
                                 title="{{ stripslashes($movies_info->video_title) }}" />
                         </div>
@@ -283,7 +283,7 @@
                                                     @endif
                                                     <span
                                                         class="video-item-content">{{ stripslashes($movies_data->video_title) }}</span>
-                                                    <img src="{{ URL::to('/' . $movies_data->video_image_thumb) }}"
+                                                    <img src="{{ movie_poster_url($movies_data->video_image_thumb, $movies_data->video_image) }}"
                                                         alt="{{ stripslashes($movies_data->video_title) }}"
                                                         title="{{ stripslashes($movies_data->video_title) }}">
                                                 </div>
