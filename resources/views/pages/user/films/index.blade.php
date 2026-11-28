@@ -21,19 +21,20 @@
     .cine-films-panel { padding:24px; background:rgba(24,16,53,.94); border:1px solid rgba(255,255,255,.10); border-radius:14px; box-shadow:0 12px 35px rgba(0,0,0,.15); }
     .cine-films-panel-title { display:flex; align-items:center; gap:11px; margin:0 0 20px; font-size:19px; font-weight:800; }
     .cine-films-panel-title i { color:#ff0f78; }
-    .cine-films-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(235px,1fr)); gap:18px; }
-    .cine-film-card { overflow:hidden; background:rgba(8,5,23,.62); border:1px solid rgba(255,255,255,.10); border-radius:12px; transition:transform .18s,border-color .18s,box-shadow .18s; }
+    .cine-films-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(285px,320px)); gap:20px; align-items:start; }
+    .cine-film-card { overflow:hidden; background:rgba(8,5,23,.72); border:1px solid rgba(255,255,255,.12); border-radius:12px; transition:transform .18s,border-color .18s,box-shadow .18s; }
     .cine-film-card:hover { transform:translateY(-3px); border-color:rgba(255,15,120,.62); box-shadow:0 14px 26px rgba(0,0,0,.20); }
-    .cine-film-thumb, .cine-film-thumb-placeholder { display:block; width:100%; height:154px; object-fit:cover; background:rgba(255,255,255,.04); }
+    .cine-film-media { position:relative; height:190px; overflow:hidden; background:rgba(255,255,255,.04); }
+    .cine-film-thumb, .cine-film-thumb-placeholder { display:block; width:100%; height:100%; object-fit:cover; background:rgba(255,255,255,.04); }
     .cine-film-thumb-placeholder { display:grid; place-items:center; color:rgba(255,255,255,.18); font-size:38px; }
-    .cine-film-body { padding:15px; }
-    .cine-film-title { margin:0 0 10px; color:#fff; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .cine-film-status { display:inline-flex; align-items:center; gap:6px; margin-bottom:14px; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800; }
+    .cine-film-body { padding:16px 17px 17px; }
+    .cine-film-title { margin:0 0 11px; color:#fff; font-size:16px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .cine-film-status { display:inline-flex; align-items:center; gap:6px; margin-bottom:16px; padding:5px 10px; border-radius:999px; font-size:11px; font-weight:800; }
     .cine-film-status::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
     .cine-film-status-pending { color:#f5b642; background:rgba(245,182,66,.13); }
     .cine-film-status-live { color:#63d59a; background:rgba(99,213,154,.13); }
-    .cine-film-actions { display:flex; gap:8px; flex-wrap:wrap; }
-    .cine-film-actions .cine-films-btn { padding:8px 12px; font-size:11px; }
+    .cine-film-actions { display:flex; align-items:center; gap:8px; flex-wrap:nowrap; }
+    .cine-film-actions .cine-films-btn { min-height:36px; padding:8px 11px; font-size:11px; }
     .cine-film-actions form { margin:0; }
     .cine-film-remove { cursor:pointer; background:transparent; border:1px solid rgba(255,80,105,.50); color:#ff7183 !important; }
     .cine-film-empty { padding:58px 24px; text-align:center; background:rgba(8,5,23,.46); border:1px dashed rgba(255,255,255,.16); border-radius:12px; }
@@ -49,7 +50,7 @@
     .cine-films-pagination .pagination { justify-content:center; }
     .cine-films-pagination .page-link { color:#fff; background:rgba(24,16,53,.9); border-color:rgba(255,255,255,.12); }
     .cine-films-pagination .page-item.active .page-link { background:#ff0f78; border-color:#ff0f78; }
-    @media (max-width:700px) { .cine-films-hero { align-items:stretch; flex-direction:column; } .cine-films-summary,.cine-film-next { grid-template-columns:1fr; } .cine-films-panel { padding:18px; } .cine-films-hero h1 { font-size:27px; } }
+    @media (max-width:700px) { .cine-films-hero { align-items:stretch; flex-direction:column; } .cine-films-summary,.cine-film-next,.cine-films-grid { grid-template-columns:1fr; } .cine-films-panel { padding:18px; } .cine-films-hero h1 { font-size:27px; } .cine-film-card { width:100%; } }
 </style>
 
 <div class="cine-films-page">
@@ -84,12 +85,14 @@
                     <div class="cine-films-grid">
                         @foreach($films as $film)
                             <article class="cine-film-card">
-                                @if($film->video_image && $film->video_image !== 'NA')
-                                    <img src="{{ movie_poster_url($film->video_image, $film->video_image_thumb) }}" alt="{{ $film->video_title }}" class="cine-film-thumb" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
-                                    <div class="cine-film-thumb-placeholder" style="display:none;"><i class="fa fa-film"></i></div>
-                                @else
-                                    <div class="cine-film-thumb-placeholder"><i class="fa fa-film"></i></div>
-                                @endif
+                                <div class="cine-film-media">
+                                    @if($film->video_image && $film->video_image !== 'NA')
+                                        <img src="{{ movie_poster_url($film->video_image, $film->video_image_thumb) }}" alt="{{ $film->video_title }}" class="cine-film-thumb" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+                                        <div class="cine-film-thumb-placeholder" style="display:none;"><i class="fa fa-film"></i></div>
+                                    @else
+                                        <div class="cine-film-thumb-placeholder"><i class="fa fa-film"></i></div>
+                                    @endif
+                                </div>
                                 <div class="cine-film-body">
                                     <h3 class="cine-film-title" title="{{ $film->video_title }}">{{ $film->video_title }}</h3>
                                     @if($film->status == 1 && $film->creator_sale_enabled && $film->creator_sale_status === 'pending')
