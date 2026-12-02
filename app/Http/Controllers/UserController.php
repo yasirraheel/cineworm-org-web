@@ -31,13 +31,14 @@ class UserController extends Controller
 
     public function dashboard()
     {
-        if(!Auth::check())
-        {
+        if (!Auth::check()) {
+            $user = null;
+            $transactions_list = collect();
+            $recently_watched = collect();
+            $currentPlan = null;
+            $dashboardFeatureLinks = [];
 
-            \Session::flash('error_flash_message', trans('words.access_denied'));
-
-            return redirect('login');
-
+            return view('pages.user.dashboard', compact('user', 'transactions_list', 'recently_watched', 'currentPlan', 'dashboardFeatureLinks'));
         }
 
         if(Auth::user()->usertype=='Admin' or Auth::user()->usertype=='Moderator')
@@ -195,13 +196,14 @@ class UserController extends Controller
     public function profile()
     {
 
-        if(!Auth::check())
-        {
+        if (!Auth::check()) {
+            $user = null;
+            $transactions_list = collect();
+            $recently_watched = collect();
+            $currentPlan = null;
+            $dashboardFeatureLinks = [];
 
-            \Session::flash('error_flash_message', trans('words.access_denied'));
-
-            return redirect('login');
-
+            return view('pages.user.dashboard', compact('user', 'transactions_list', 'recently_watched', 'currentPlan', 'dashboardFeatureLinks'));
         }
 
         // if(Auth::User()->usertype=="Admin")
@@ -491,10 +493,14 @@ class UserController extends Controller
 
     public function my_watchlist()
     {
-        if(!Auth::check())
-        {
-            \Session::flash('error_flash_message', trans('words.access_denied'));
-            return redirect('login');
+        if (!Auth::check()) {
+            $user = null;
+            $transactions_list = collect();
+            $recently_watched = collect();
+            $currentPlan = null;
+            $dashboardFeatureLinks = [];
+
+            return view('pages.user.dashboard', compact('user', 'transactions_list', 'recently_watched', 'currentPlan', 'dashboardFeatureLinks'));
         }
 
         $user_id = Auth::user()->id;
@@ -543,10 +549,14 @@ class UserController extends Controller
 
     public function watchlist_add()
     {
-        if(!Auth::check())
-        {
-            \Session::flash('error_flash_message', trans('words.access_denied'));
-            return redirect('login');
+        if (!Auth::check()) {
+            $user = null;
+            $transactions_list = collect();
+            $recently_watched = collect();
+            $currentPlan = null;
+            $dashboardFeatureLinks = [];
+
+            return view('pages.user.dashboard', compact('user', 'transactions_list', 'recently_watched', 'currentPlan', 'dashboardFeatureLinks'));
         }
 
         $watch_obj = new Watchlist;
@@ -563,11 +573,15 @@ class UserController extends Controller
 
     public function watchlist_remove()
     {
-            if(!Auth::check())
-            {
-                \Session::flash('error_flash_message', trans('words.access_denied'));
-                return redirect('login');
-            }
+            if (!Auth::check()) {
+            $user = null;
+            $transactions_list = collect();
+            $recently_watched = collect();
+            $currentPlan = null;
+            $dashboardFeatureLinks = [];
+
+            return view('pages.user.dashboard', compact('user', 'transactions_list', 'recently_watched', 'currentPlan', 'dashboardFeatureLinks'));
+        }
 
             $user_id = Auth::user()->id;
 
@@ -582,10 +596,14 @@ class UserController extends Controller
     public function apply_coupon_code(Request $request)
     {
 
-        if(!Auth::check())
-        {
-            \Session::flash('error_flash_message', trans('words.access_denied'));
-            return redirect('login');
+        if (!Auth::check()) {
+            $user = null;
+            $transactions_list = collect();
+            $recently_watched = collect();
+            $currentPlan = null;
+            $dashboardFeatureLinks = [];
+
+            return view('pages.user.dashboard', compact('user', 'transactions_list', 'recently_watched', 'currentPlan', 'dashboardFeatureLinks'));
         }
 
         $data =  \Request::except(array('_token'));
@@ -669,10 +687,14 @@ class UserController extends Controller
     public function account_delete()
     {
 
-        if(!Auth::check())
-        {
-            \Session::flash('error_flash_message', trans('words.access_denied'));
-            return redirect('login');
+        if (!Auth::check()) {
+            $user = null;
+            $transactions_list = collect();
+            $recently_watched = collect();
+            $currentPlan = null;
+            $dashboardFeatureLinks = [];
+
+            return view('pages.user.dashboard', compact('user', 'transactions_list', 'recently_watched', 'currentPlan', 'dashboardFeatureLinks'));
         }
 
         $user_id=Auth::user()->id;

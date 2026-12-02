@@ -50,6 +50,9 @@ Route::get('/reel2reel/{any?}', function ($any = null) {
             return response()->file($file, $headers);
         }
     }
+    if (!\Illuminate\Support\Facades\Auth::check()) {
+        return redirect('login');
+    }
     $indexPath = public_path('reel2reel/index.html');
     if (is_file($indexPath)) {
         return response()->file($indexPath, ['Content-Type' => 'text/html']);
@@ -709,6 +712,9 @@ Route::post('user/whatsapp/campaigns/{id}/resume', 'UserWhatsappController@resum
 
 // Reel2Reel Video Editor Routes
 Route::get('user/editor', function () {
+    if (!\Illuminate\Support\Facades\Auth::check()) {
+        return redirect('login');
+    }
     $filePath = public_path('reel2reel/index.html');
     if (file_exists($filePath)) {
         return response()->file($filePath);
@@ -717,6 +723,9 @@ Route::get('user/editor', function () {
 });
 
 Route::get('reel2reel', function () {
+    if (!\Illuminate\Support\Facades\Auth::check()) {
+        return redirect('login');
+    }
     $filePath = public_path('reel2reel/index.html');
     if (file_exists($filePath)) {
         return response()->file($filePath);

@@ -338,6 +338,12 @@
     opacity: .62;
   }
 
+  .cineworm-workstation-card.is-locked .cineworm-workstation-icon {
+    animation: none;
+    background: rgba(255, 255, 255, .14);
+    color: rgba(255, 255, 255, .65);
+  }
+
   .cineworm-workstation-card.is-locked:hover {
     background: rgba(254, 2, 120, .1);
     opacity: .85;
@@ -490,6 +496,7 @@
     </div>
 
     <div class="dashboard-hero-summary">
+      @if(Auth::check())
       <div class="dashboard-hero-card">
         <h5>Stats</h5>
         <span class="premuim-memplan-bold-text"><strong>Joined Since:</strong>
@@ -524,6 +531,24 @@
         <div class="mt-3"><a href="{{ URL::to('membership_plan') }}" class="vfx-item-btn-danger text-uppercase">{{trans('words.select_plan')}}</a></div>
         @endif
       </div>
+      @else
+      <div class="dashboard-hero-card">
+        <h5>Welcome to Cineworm</h5>
+        <span class="premuim-memplan-bold-text"><strong>Status:</strong><span>Guest Preview</span></span>
+        <span class="premuim-memplan-bold-text"><strong>Workstation:</strong><span>Register for free or subscribe to unlock tools</span></span>
+        <div class="mt-3 d-flex" style="gap: 10px; flex-wrap: wrap;">
+          <a href="{{ URL::to('signup') }}" class="vfx-item-btn-danger text-uppercase">Register Free</a>
+          <a href="{{ URL::to('login') }}" class="vfx-item-btn-danger text-uppercase" style="background: rgba(255,255,255,.12);">Login</a>
+        </div>
+      </div>
+
+      <div class="dashboard-hero-card">
+        <h5>{{trans('words.my_subscription')}}</h5>
+        <span class="premuim-memplan-bold-text"><strong>{{trans('words.current_plan')}}:</strong><span>Not Signed In</span></span>
+        <span class="premuim-memplan-bold-text"><strong>Access:</strong><span>All Workstation tools are locked until you register or subscribe</span></span>
+        <div class="mt-3"><a href="{{ URL::to('membership_plan') }}" class="vfx-item-btn-danger text-uppercase">View Plans</a></div>
+      </div>
+      @endif
     </div>
   </div>
 </div>
@@ -1008,6 +1033,31 @@
     }).then(function(result) {
       if (result.isConfirmed) {
         window.location.href = "{{ URL::to('membership_plan') }}";
+      }
+    });
+  }
+
+  function showGuestRegisterWarning(featureName) {
+    Swal.fire({
+      icon: 'info',
+      title: 'Sign Up or Subscribe',
+      html: 'Register for free or subscribe to a plan to unlock <strong>' + featureName + '</strong>.',
+      confirmButtonText: 'Register Free',
+      confirmButtonColor: '#fe0278',
+      showDenyButton: true,
+      denyButtonText: 'View Plans',
+      denyButtonColor: '#2563eb',
+      showCancelButton: true,
+      cancelButtonText: 'Login',
+      background: '#1a2234',
+      color: '#fff'
+    }).then(function(result) {
+      if (result.isConfirmed) {
+        window.location.href = "{{ URL::to('signup') }}";
+      } else if (result.isDenied) {
+        window.location.href = "{{ URL::to('membership_plan') }}";
+      } else if (result.dismiss === Swal.DismissReason.cancel) {
+        window.location.href = "{{ URL::to('login') }}";
       }
     });
   }

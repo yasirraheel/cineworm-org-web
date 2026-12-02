@@ -100,15 +100,13 @@
                                                 Affiliate
                                             </a>
                                         </li>
-                                        @if (Auth::check())
-                                            <li>
-                                                <a href="{{ URL::to('dashboard') }}"
-                                                    class="{{ request()->is('dashboard') || request()->is('user/*') || request()->is('profile') || request()->is('watchlist') || request()->is('promotions*') ? 'active' : '' }}"
-                                                    title="Dashboard">
-                                                    Dashboard
-                                                </a>
-                                            </li>
-                                        @endif
+                                        <li>
+                                            <a href="{{ URL::to('dashboard') }}"
+                                                class="{{ request()->is('dashboard') || request()->is('user/*') || request()->is('profile') || request()->is('watchlist') || request()->is('promotions*') ? 'active' : '' }}"
+                                                title="Dashboard">
+                                                Dashboard
+                                            </a>
+                                        </li>
                                     </ul>
                                 </div>
                             </div>
