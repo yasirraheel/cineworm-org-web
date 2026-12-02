@@ -779,6 +779,7 @@
         @include('pages.user._workstation')
       </div>
 
+      @if(Auth::check())
       <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
         <div class="table-wrapper">
           <div class="vfx-item-section">
@@ -890,12 +891,15 @@
           @endif
         </div>
       </div>
+      @endif
     </div>
   </div>
 </div>
 <!-- End Dashboard Page -->
 
+@if(Auth::check())
 @include("pages.user.logged_in_device_list")
+@endif
 
 <script src="{{ URL::asset('site_assets/js/jquery-3.3.1.min.js') }}"></script>
 
