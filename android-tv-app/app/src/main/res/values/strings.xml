@@ -1,15 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Cineworm TV</string>
+    <string name="home">Home</string>
     <string name="movies">Movies</string>
     <string name="live_tv">Live TV</string>
     <string name="cinex">Cinex</string>
     <string name="news">News</string>
+    <string name="search">Search</string>
+    <string name="settings">Settings</string>
     <string name="news_on">News: ON</string>
     <string name="news_off">News: OFF</string>
-    <string name="loading">Loading…</string>
-    <string name="load_failed">Could not load content. Check internet and press OK to retry.</string>
+    <string name="loading">Loading\u2026</string>
+    <string name="load_failed">Could not load content. Check your internet connection.</string>
+    <string name="retry">Retry</string>
     <string name="play">Play</string>
+    <string name="more_info">More Info</string>
     <string name="no_stream">No playable stream found for this title.</string>
     <string name="external_player">This video opens in the browser.</string>
+    <string name="empty_section">Nothing here yet.</string>
+    <string name="search_hint">Search movies and live TV</string>
+    <string name="search_empty">Type to search movies and live TV.</string>
+    <string name="search_no_results">No results for \"%1$s\".</string>
+    <string name="settings_news">Show News</string>
+    <string name="settings_news_summary">Show the News section and row in this app.</string>
+    <string name="about">About</string>
+    <string name="about_text">Cineworm TV %1$s\nNo login. No subscription. Just watch.</string>
+    <string name="server">Server</string>
+    <string name="related">More Like This</string>
+    <string name="related_channels">More Channels</string>
+    <string name="cast">Cast: %1$s</string>
+    <string name="director">Director: %1$s</string>
+    <string name="live_badge">LIVE</string>
+    <string name="player_back_hint">Press Back to exit</string>
+    <string name="player_error">This stream could not be played.</string>
+    <string name="back">Back</string>
+    <string name="quality">Quality</string>
+    <string name="subtitles">Subtitles</string>
+    <string name="subtitles_off">Off</string>
+    <string name="pause">Pause</string>
+    <string name="rewind_10">Back 10 seconds</string>
+    <string name="forward_10">Forward 10 seconds</string>
+    <string name="details_failed">Could not load details. Check your internet connection.</string>
 </resources>

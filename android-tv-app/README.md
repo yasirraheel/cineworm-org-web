@@ -1,4 +1,4 @@
-# Cineworm TV - Android TV App
+# Cineworm TV - Android TV App (v2)
 
 Native Kotlin Android app for Cineworm TV. This is **not** a WebView wrapper:
 it talks directly to the Cineworm API (`api/v1`) and plays streams with
@@ -10,15 +10,56 @@ by remote, with **no login, no subscription, no dashboard**. Only:
 - Live TV
 - Movies
 - Cinex
-- News feed (can be turned off with the News ON/OFF button, choice is saved)
+- News feed (can be turned off in Settings, choice is saved)
+- Search (movies + live TV)
 
-The game is **not** included in v1. The website game does not work on TV
+The game is **not** included. The website game does not work on TV
 with a remote, so it was left out as the client allowed. It can be added
 later as a native screen if needed.
 
-Works on Android TV (main target), tablet and mobile. Landscape, D-pad
-focus with a clear white border and scale-up on the focused card, touch
-also works.
+Works on Android TV (main target), tablet and mobile. D-pad focus with a
+clear white border and scale-up on the focused card, touch also works.
+Version 2.0 (versionCode 2), package `com.cineworm.tv`.
+
+## What's new in v2
+
+- **Left navigation rail**: Home, Movies, Live TV, Cinex, News (hidden when
+  news is off), Search, Settings. Icons only; it expands with labels while
+  focus is inside it, with a red selected indicator. Netflix palette
+  (near-black `#141414`, accent `#E50914`).
+- **Hero banner** on Home: featured movies rotate every 8 seconds with a
+  crossfade, backdrop image with gradient, big title, rating/year/duration/
+  genre meta fetched lazily from details, Play and More Info buttons.
+  Rotation pauses while a hero button is focused.
+- **Rows and grids**: portrait poster cards (2:3) for Movies/Cinex,
+  landscape cards (16:9) for Live TV/News, focus scale 1.1 with white
+  border and shadow, meta reveal on focus, per-row focus memory (moving
+  up/down returns to the card you last focused in that row).
+- **Details screen**: backdrop + gradient, poster, title, meta, genres,
+  description, cast/director when available, Play button, related row.
+  Live TV gets a simpler channel page (logo, category, description,
+  related channels).
+- **Search**: remote-friendly on-screen keyboard (A-Z, 0-9, space,
+  backspace, clear) plus a text field for touch/hardware keyboards,
+  debounced API search, results grid, empty state.
+- **Settings**: News ON/OFF switch (persisted), About/version, server URL.
+- **Custom Netflix-style player controls** (the default PlayerView
+  controller is not used): top title + back hint, centre play/pause and
+  -10/+10 buttons, red seek bar with buffered progress, current/remaining
+  time, quality selector when multiple quality URLs exist (1080/720/480),
+  subtitle selector when subtitle tracks exist (SRT/VTT/ASS/TTML),
+  auto-hide after 4 seconds, buffering spinner, error overlay with
+  Retry/Back, automatic fall-through to the next quality/server on error,
+  resume position kept when switching quality or subtitles, tuned
+  buffering (15s min / 50s max), immersive fullscreen, screen kept on.
+  Remote: OK shows controls or toggles play, Left/Right seek 10s when
+  controls are hidden or the seek bar is focused, Up/Down show controls,
+  Back hides controls first, then exits.
+- **States**: animated shimmer skeleton rows while loading, error state
+  with Retry, empty states for sections and search.
+- **Responsive**: dp-based layouts with larger sizes on sw600dp+ screens
+  (tablet/TV), grid column count computed from screen width, portrait
+  mobile stays usable with the narrow rail.
 
 ## Open and build in Android Studio
 
@@ -52,10 +93,16 @@ One file only: `app/src/main/java/com/cineworm/tv/Config.kt`
 Existing API endpoints reused as-is (no website behaviour changed):
 
 - `POST api/v1/movies`, `POST api/v1/livetv` - lists, no user needed
-- `POST api/v1/movies_details`, `POST api/v1/livetv_details` - stream URL,
-  sent with empty `user_id`, so no login/subscription check blocks playback
+- `POST api/v1/movies_details`, `POST api/v1/livetv_details` - details and
+  stream URLs, sent with empty `user_id`, so no login/subscription check
+  blocks playback. Movie details also provide quality URLs
+  (`video_url_1080/720/480`), subtitle tracks (`subtitle_url1..3`),
+  rating, genres, cast and related movies. Live details provide
+  `tv_url/tv_url2/tv_url3`, description, category and related channels.
+- `POST api/v1/search` - `search_text` param; the app uses the `movies[]`
+  and `live_tv[]` results (shows/sports are not played by this app).
 
-Two new read-only endpoints were added for this app, in a separate
+Two read-only endpoints were added for this app earlier, in a separate
 controller so nothing existing was touched:
 
 - `POST api/v1/cinex` - approved Cinex films
@@ -66,6 +113,11 @@ controller so nothing existing was touched:
 Both use the same sign/salt request format as every other app endpoint.
 The two route lines are in `routes/api.php` inside the `v1` group.
 
+Known API gaps handled in the app: there is no separate backdrop field, so
+the hero/details backdrop uses `movie_image` (poster as fallback) with a
+gradient scrim; any missing meta field (rating, year, genres, cast) is
+simply hidden instead of showing blanks.
+
 **Important decision to confirm with the client:** Cinex films are
 creator-sale films on the website. In this TV copy they play without a
 creator purchase, because the client asked for a free copy with Cinex and
@@ -75,30 +127,19 @@ no subscription. If that is not wanted, remove the `cinex` route in
 The news on/off toggle in this app only controls the app. Turning news off
 on the online website copy is a website-side change and is not done here.
 
-## What is implemented
-
-- Netflix-style rows: Live TV, Movies, Cinex, News
-- Remote D-pad navigation with visible focus, touch support
-- ExoPlayer playback (HLS `.m3u8` and MP4), quality picked from
-  1080/720/480 fields when present
-- YouTube links open in the browser app instead of ExoPlayer
-- News toggle persisted in SharedPreferences
-- Loading and error state with retry (press OK on the message)
-- TV banner and launcher icon placeholders (replace with real artwork)
-- `LEANBACK_LAUNCHER` so it appears on the Android TV home screen
-
 ## What remains / known limits
 
-- Game: not included in v1 (see above)
-- Search, categories, favourites: not in client scope for v1
+- Game: not included (see above)
 - Lists load the first 3 pages (36 items) per row; infinite scroll can be added
-- Some Live TV streams may be geo-blocked or need headers; those channels
-  will show the "no playable stream" message
+- Some Live TV streams may be geo-blocked or need headers; the player tries
+  the next server, then shows the error overlay with Retry
+- YouTube links open in the browser app instead of ExoPlayer
 - Replace placeholder banner/icon before publishing
 - Release signing keystore is not included; create one in Android Studio
 
 ## Verification done
 
 Static checks only (no Android SDK in the build environment): XML files
-parsed, resource references cross-checked, Kotlin files reviewed for
-syntax and missing imports. First real compile is in Android Studio.
+parsed, resource references (`R.id`, `R.layout`, `R.drawable`, `R.string`,
+`R.color`, `R.dimen`, `R.style`) cross-checked against definitions, Kotlin
+brace balance checked. First real compile is in Android Studio.

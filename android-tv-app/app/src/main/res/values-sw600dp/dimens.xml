@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="rail_width_collapsed">76dp</dimen>
+    <dimen name="rail_width_expanded">240dp</dimen>
+    <dimen name="content_padding">40dp</dimen>
+    <dimen name="hero_height">420dp</dimen>
+    <dimen name="card_width">160dp</dimen>
+    <dimen name="card_poster_height">240dp</dimen>
+    <dimen name="wide_card_width">320dp</dimen>
+    <dimen name="wide_card_image_height">180dp</dimen>
+    <dimen name="row_title_size">22sp</dimen>
+    <dimen name="hero_title_size">48sp</dimen>
+    <dimen name="section_title_size">32sp</dimen>
+</resources>

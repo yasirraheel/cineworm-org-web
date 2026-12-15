@@ -66,7 +66,22 @@ object ApiClient {
                 subtitle = o.optString("movie_duration")
             )
         }
-        return out
+        return out.filter { it.id.isNotBlank() }
+    }
+
+    private fun parseLiveTv(array: JSONArray?): List<MediaItem> {
+        if (array == null) return emptyList()
+        val out = mutableListOf<MediaItem>()
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i) ?: continue
+            out += MediaItem(
+                id = o.optString("tv_id"),
+                kind = ItemKind.LIVE_TV,
+                title = o.optString("tv_title"),
+                imageUrl = o.optString("tv_logo")
+            )
+        }
+        return out.filter { it.id.isNotBlank() }
     }
 
     suspend fun movies(): List<MediaItem> {
@@ -89,17 +104,9 @@ object ApiClient {
         val all = mutableListOf<MediaItem>()
         for (page in 1..Config.PAGES_PER_ROW) {
             val root = post("livetv", page = page)
-            val array = appObject(root).optJSONArray("livetv")
-            if (array == null || array.length() == 0) break
-            for (i in 0 until array.length()) {
-                val o = array.optJSONObject(i) ?: continue
-                all += MediaItem(
-                    id = o.optString("tv_id"),
-                    kind = ItemKind.LIVE_TV,
-                    title = o.optString("tv_title"),
-                    imageUrl = o.optString("tv_logo")
-                )
-            }
+            val items = parseLiveTv(appObject(root).optJSONArray("livetv"))
+            if (items.isEmpty()) break
+            all += items
         }
         return all.distinctBy { it.id }
     }
@@ -122,25 +129,124 @@ object ApiClient {
         return out
     }
 
-    /** Returns a playable stream URL for a movie / cinex film, or empty. */
-    suspend fun movieStreamUrl(movieId: String): String {
-        val root = post("movies_details", mapOf("user_id" to "", "movie_id" to movieId))
-        val o = appObject(root)
-        for (key in listOf("video_url_1080", "video_url_720", "video_url_480", "video_url")) {
-            val url = o.optString(key)
-            if (url.isNotBlank()) return url
-        }
-        return ""
+    /**
+     * Search across the catalogue. The endpoint also returns shows[] and
+     * sports[], which this app does not play, so only movies + live_tv are
+     * used. Cinex films are movies in the same table, so they appear here
+     * as MOVIE and their details/playback work the same way.
+     */
+    suspend fun search(query: String): List<MediaItem> {
+        val root = post("search", mapOf("search_text" to query))
+        val app = appObject(root)
+        val movies = parseMovies(app.optJSONArray("movies"), ItemKind.MOVIE)
+        val live = parseLiveTv(app.optJSONArray("live_tv"))
+        return movies + live
     }
 
-    /** Returns a playable stream URL for a live channel, or empty. */
-    suspend fun liveTvStreamUrl(tvId: String): String {
+    private fun nameList(array: JSONArray?, vararg keys: String): List<String> {
+        if (array == null) return emptyList()
+        val out = mutableListOf<String>()
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i)
+            if (o == null) {
+                val s = array.optString(i)
+                if (s.isNotBlank()) out += s
+                continue
+            }
+            for (key in keys) {
+                val s = o.optString(key)
+                if (s.isNotBlank()) {
+                    out += s
+                    break
+                }
+            }
+        }
+        return out.distinct()
+    }
+
+    /**
+     * Full details for a movie/cinex film, including every quality URL and
+     * subtitle track the API offers. Fields the API leaves blank stay blank
+     * and the UI hides them.
+     */
+    suspend fun movieDetails(movieId: String): MovieDetails {
+        val root = post("movies_details", mapOf("user_id" to "", "movie_id" to movieId))
+        val o = appObject(root)
+
+        val streams = mutableListOf<StreamOption>()
+        val qualityFields = listOf(
+            "1080p" to "video_url_1080",
+            "720p" to "video_url_720",
+            "480p" to "video_url_480",
+            "Auto" to "video_url"
+        )
+        for ((label, key) in qualityFields) {
+            val url = o.optString(key)
+            if (url.isNotBlank() && streams.none { it.url == url }) {
+                streams += StreamOption(label, url)
+            }
+        }
+
+        val subtitles = mutableListOf<SubtitleOption>()
+        for (n in 1..3) {
+            val url = o.optString("subtitle_url$n")
+            if (url.isNotBlank()) {
+                val label = o.optString("subtitle_language$n").ifBlank { "Subtitle $n" }
+                subtitles += SubtitleOption(label, url)
+            }
+        }
+
+        val poster = o.optString("movie_poster")
+        return MovieDetails(
+            id = movieId,
+            title = o.optString("movie_title"),
+            // No separate backdrop field exists; movie_image is the full
+            // image, the poster is the fallback.
+            backdropUrl = o.optString("movie_image").ifBlank { poster },
+            posterUrl = poster,
+            description = o.optString("description"),
+            releaseDate = o.optString("release_date"),
+            imdbRating = o.optString("imdb_rating"),
+            contentRating = o.optString("content_rating"),
+            duration = o.optString("movie_duration"),
+            genres = nameList(o.optJSONArray("genre_list"), "genre_name", "name"),
+            language = o.optString("language_name"),
+            cast = nameList(o.optJSONArray("actor_list"), "actor_name", "name"),
+            directors = nameList(o.optJSONArray("director_list"), "director_name", "name"),
+            streams = streams,
+            subtitles = subtitles,
+            related = parseMovies(o.optJSONArray("related_movies"), ItemKind.MOVIE)
+                .filter { it.id != movieId }
+        )
+    }
+
+    /** Channel details: title, logo, description, category, stream choices. */
+    suspend fun liveDetails(tvId: String): LiveDetails {
         val root = post("livetv_details", mapOf("user_id" to "", "tv_id" to tvId))
         val o = appObject(root)
-        for (key in listOf("tv_url", "tv_url2", "tv_url3")) {
+
+        val streams = mutableListOf<StreamOption>()
+        val fields = listOf(
+            "Server 1" to "tv_url",
+            "Server 2" to "tv_url2",
+            "Server 3" to "tv_url3"
+        )
+        for ((label, key) in fields) {
             val url = o.optString(key)
-            if (url.isNotBlank()) return url
+            if (url.isNotBlank() && streams.none { it.url == url }) {
+                streams += StreamOption(label, url)
+            }
         }
-        return ""
+
+        return LiveDetails(
+            id = tvId,
+            title = o.optString("tv_title"),
+            logoUrl = o.optString("tv_logo"),
+            description = o.optString("description"),
+            category = o.optString("category_name"),
+            streams = streams,
+            related = parseLiveTv(o.optJSONArray("related_live_tv"))
+                .filter { it.id != tvId }
+        )
     }
 }

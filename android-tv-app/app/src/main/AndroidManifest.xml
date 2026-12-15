@@ -19,11 +19,11 @@
         android:theme="@style/Theme.CinewormTV"
         android:usesCleartextTraffic="true">
 
+        <!-- No fixed orientation: landscape on TV, portrait works on mobile. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="keyboardHidden|orientation|screenSize"
-            android:exported="true"
-            android:screenOrientation="landscape">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -32,9 +32,15 @@
         </activity>
 
         <activity
+            android:name=".DetailsActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false" />
+
+        <activity
             android:name=".PlayerActivity"
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:exported="false"
-            android:screenOrientation="landscape" />
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.CinewormTV.Player" />
     </application>
 </manifest>

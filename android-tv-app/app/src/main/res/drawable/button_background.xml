@@ -10,7 +10,7 @@
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="6dp" />
-            <solid android:color="#26262F" />
+            <solid android:color="#333333" />
         </shape>
     </item>
 </selector>
