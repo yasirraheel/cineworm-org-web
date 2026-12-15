@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -77,18 +78,23 @@ class PlayerActivity : AppCompatActivity() {
     private var embedOverlay: View? = null
     private var embedMode: Boolean = false
     private var embedPlaying: Boolean = true
+    private var embedOverlayVisible: Boolean = true
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private val hideControlsRunnable = Runnable {
-        val p = player
-        if (p != null && p.isPlaying && !dialogShowing) {
-            hideControls()
-        } else {
-            scheduleHideControls()
+        when {
+            dialogShowing || seekBarTracking -> scheduleHideControls()
+            isCurrentlyPlaying() -> hideControls()
+            // Paused: controls may stay. Hiding resumes when play restarts
+            // (onIsPlayingChanged / EmbedBridge.onState / toggle handlers).
+            else -> Unit
         }
     }
+
+    private fun isCurrentlyPlaying(): Boolean =
+        if (embedMode) embedPlaying else player?.isPlaying == true
     private val progressRunnable = object : Runnable {
         override fun run() {
             updateProgress()
@@ -125,6 +131,7 @@ class PlayerActivity : AppCompatActivity() {
         enterImmersive()
         player?.playWhenReady = resumePlayWhenReady
         if (embedMode) {
+            scheduleHideControls()
             embedWebView?.onResume()
             embedWebView?.evaluateJavascript("window.cwPlay && cwPlay()", null)
         }
@@ -188,7 +195,9 @@ class PlayerActivity : AppCompatActivity() {
         playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
         playerView.isFocusable = true
         playerView.setOnClickListener {
-            if (controlsVisible) hideControls() else showControls(focusPlay = false)
+            // Tap shows controls and restarts auto-hide (dispatchTouchEvent
+            // does the same for touches over child views / the embed).
+            showControls(focusPlay = false)
         }
 
         findViewById<View>(R.id.btnPlayerBack).setOnClickListener { finish() }
@@ -377,7 +386,12 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showControls(focusPlay: Boolean) {
         if (errorContainer.visibility == View.VISIBLE) return
+        if (embedMode) {
+            showEmbedOverlay(focusPlay)
+            return
+        }
         controlsVisible = true
+        controlsOverlay.animate().cancel()
         controlsOverlay.visibility = View.VISIBLE
         controlsOverlay.animate().alpha(1f).setDuration(200).start()
         if (focusPlay) btnPlayPause.requestFocus()
@@ -385,17 +399,63 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun hideControls() {
-        controlsVisible = false
         handler.removeCallbacks(hideControlsRunnable)
-        controlsOverlay.animate().alpha(0f).setDuration(200).withEndAction {
+        if (embedMode) {
+            hideEmbedOverlay()
+            return
+        }
+        controlsVisible = false
+        controlsOverlay.animate().cancel()
+        controlsOverlay.animate().alpha(0f).setDuration(250).withEndAction {
             if (!controlsVisible) controlsOverlay.visibility = View.GONE
         }.start()
+        // Move focus to the player surface so D-pad keys keep arriving
+        // and are never trapped inside a hidden overlay.
         playerView.requestFocus()
+    }
+
+    private fun showEmbedOverlay(focusPlay: Boolean) {
+        val overlay = embedOverlay ?: return
+        embedOverlayVisible = true
+        overlay.animate().cancel()
+        overlay.visibility = View.VISIBLE
+        overlay.animate().alpha(1f).setDuration(200).start()
+        if (focusPlay) {
+            findViewById<View>(R.id.btnEmbedPlayPause).requestFocus()
+        }
+        scheduleHideControls()
+    }
+
+    private fun hideEmbedOverlay() {
+        val overlay = embedOverlay ?: return
+        embedOverlayVisible = false
+        overlay.animate().cancel()
+        overlay.animate().alpha(0f).setDuration(250).withEndAction {
+            if (!embedOverlayVisible) overlay.visibility = View.GONE
+        }.start()
+        embedWebView?.requestFocus()
     }
 
     private fun scheduleHideControls() {
         handler.removeCallbacks(hideControlsRunnable)
-        if (controlsVisible) handler.postDelayed(hideControlsRunnable, AUTO_HIDE_MS)
+        val visible = if (embedMode) embedOverlayVisible else controlsVisible
+        if (visible) handler.postDelayed(hideControlsRunnable, AUTO_HIDE_MS)
+    }
+
+    /**
+     * Any tap on the player surface brings the overlay back (or keeps it
+     * up) and restarts the auto-hide timer. Runs before children consume
+     * the touch, so it works over the WebView embed too.
+     */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+            errorContainer.visibility != View.VISIBLE
+        ) {
+            val visible = if (embedMode) embedOverlayVisible else controlsVisible
+            if (!visible) showControls(focusPlay = false)
+            else scheduleHideControls()
+        }
+        return super.dispatchTouchEvent(event)
     }
 
     private fun togglePlayPause() {
@@ -407,7 +467,12 @@ class PlayerActivity : AppCompatActivity() {
             p.playWhenReady = !p.playWhenReady
         }
         updatePlayPauseIcon()
-        scheduleHideControls()
+        if (p.playWhenReady) scheduleHideControls()
+        else {
+            handler.removeCallbacks(hideControlsRunnable)
+            showControls(focusPlay = false)
+            handler.removeCallbacks(hideControlsRunnable)
+        }
     }
 
     private fun updatePlayPauseIcon() {
@@ -520,15 +585,29 @@ class PlayerActivity : AppCompatActivity() {
         if (embedMode) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_BACK -> {
-                    if (customView != null) exitEmbedFullscreen() else finish()
+                    when {
+                        customView != null -> exitEmbedFullscreen()
+                        embedOverlayVisible && embedPlaying -> hideControls()
+                        else -> finish()
+                    }
                     return true
                 }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                    if (!embedOverlayVisible) {
+                        showControls(focusPlay = true)
+                        return true
+                    }
                     if (currentFocus == null || currentFocus == embedWebView) {
                         toggleEmbedPlayPause()
                         return true
                     }
+                    scheduleHideControls()
+                }
+                else -> {
+                    // Any D-pad / remote key brings the top bar back.
+                    if (!embedOverlayVisible) showControls(focusPlay = true)
+                    else scheduleHideControls()
                 }
             }
             return super.dispatchKeyEvent(event)
@@ -622,6 +701,9 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnEmbedPlayPause).setOnClickListener {
             toggleEmbedPlayPause()
         }
+        embedOverlayVisible = true
+        overlay.alpha = 1f
+        scheduleHideControls()
         buffering.visibility = View.VISIBLE
         web.settings.apply {
             javaScriptEnabled = true
@@ -635,6 +717,7 @@ class PlayerActivity : AppCompatActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, pageUrl: String?) {
                 buffering.visibility = View.GONE
+                scheduleHideControls()
             }
         }
         web.webChromeClient = object : WebChromeClient() {
@@ -679,6 +762,13 @@ class PlayerActivity : AppCompatActivity() {
             null
         )
         updateEmbedIcon()
+        if (embedPlaying) {
+            showControls(focusPlay = false)
+        } else {
+            // Paused: keep the top bar up until play resumes.
+            showControls(focusPlay = false)
+            handler.removeCallbacks(hideControlsRunnable)
+        }
     }
 
     private fun updateEmbedIcon() {
@@ -695,6 +785,8 @@ class PlayerActivity : AppCompatActivity() {
                 embedPlaying = playing
                 updateEmbedIcon()
                 buffering.visibility = View.GONE
+                if (playing) scheduleHideControls()
+                else handler.removeCallbacks(hideControlsRunnable)
             }
         }
 
@@ -728,6 +820,9 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
         findViewById<Button>(R.id.btnPlayerRetry).visibility = View.GONE
+        handler.removeCallbacks(hideControlsRunnable)
+        embedOverlay?.visibility = View.GONE
+        embedOverlayVisible = false
         errorContainer.visibility = View.VISIBLE
         openBtn.requestFocus()
     }
@@ -784,6 +879,6 @@ class PlayerActivity : AppCompatActivity() {
         const val EXTRA_IS_LIVE = "extra_is_live"
         private const val SEEK_STEP_MS = 10_000L
         private const val SEEK_MAX = 1000
-        private const val AUTO_HIDE_MS = 4000L
+        private const val AUTO_HIDE_MS = 3000L
     }
 }
