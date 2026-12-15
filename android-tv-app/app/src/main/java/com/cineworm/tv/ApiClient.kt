@@ -1,0 +1,146 @@
+package com.cineworm.tv
+
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.FormBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import kotlin.random.Random
+
+/**
+ * Talks to the existing Cineworm API (api/v1) exactly like the old mobile
+ * app did: POST form field "data" = base64(JSON) where the JSON carries
+ * sign = md5(API_KEY + salt) and a random salt. No user_id is sent for
+ * lists, and user_id is sent empty for details, so no login or
+ * subscription is involved.
+ */
+object ApiClient {
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    private fun md5(input: String): String {
+        val digest = MessageDigest.getInstance("MD5").digest(input.toByteArray())
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private suspend fun post(endpoint: String, params: Map<String, String> = emptyMap(), page: Int = 1): JSONObject =
+        withContext(Dispatchers.IO) {
+            val salt = Random.nextInt(100000, 999999).toString()
+            val json = JSONObject()
+            json.put("sign", md5(Config.API_KEY + salt))
+            json.put("salt", salt)
+            for ((k, v) in params) json.put(k, v)
+            val data = Base64.encodeToString(json.toString().toByteArray(), Base64.NO_WRAP)
+            val body = FormBody.Builder().add("data", data).build()
+            val url = Config.BASE_URL.trimEnd('/') + "/api/v1/" + endpoint +
+                if (page > 1) "?page=$page" else ""
+            val request = Request.Builder().url(url).post(body).build()
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+                JSONObject(text)
+            }
+        }
+
+    private fun appObject(root: JSONObject): JSONObject =
+        root.optJSONObject("VIDEO_STREAMING_APP") ?: JSONObject()
+
+    private fun parseMovies(array: JSONArray?, kind: ItemKind): List<MediaItem> {
+        if (array == null) return emptyList()
+        val out = mutableListOf<MediaItem>()
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i) ?: continue
+            out += MediaItem(
+                id = o.optString("movie_id"),
+                kind = kind,
+                title = o.optString("movie_title"),
+                imageUrl = o.optString("movie_poster"),
+                subtitle = o.optString("movie_duration")
+            )
+        }
+        return out
+    }
+
+    suspend fun movies(): List<MediaItem> {
+        val all = mutableListOf<MediaItem>()
+        for (page in 1..Config.PAGES_PER_ROW) {
+            val root = post("movies", page = page)
+            val items = parseMovies(appObject(root).optJSONArray("movies"), ItemKind.MOVIE)
+            if (items.isEmpty()) break
+            all += items
+        }
+        return all.distinctBy { it.id }
+    }
+
+    suspend fun cinex(): List<MediaItem> {
+        val root = post("cinex")
+        return parseMovies(appObject(root).optJSONArray("cinex"), ItemKind.CINEX)
+    }
+
+    suspend fun liveTv(): List<MediaItem> {
+        val all = mutableListOf<MediaItem>()
+        for (page in 1..Config.PAGES_PER_ROW) {
+            val root = post("livetv", page = page)
+            val array = appObject(root).optJSONArray("livetv")
+            if (array == null || array.length() == 0) break
+            for (i in 0 until array.length()) {
+                val o = array.optJSONObject(i) ?: continue
+                all += MediaItem(
+                    id = o.optString("tv_id"),
+                    kind = ItemKind.LIVE_TV,
+                    title = o.optString("tv_title"),
+                    imageUrl = o.optString("tv_logo")
+                )
+            }
+        }
+        return all.distinctBy { it.id }
+    }
+
+    suspend fun news(): List<MediaItem> {
+        val root = post("news")
+        val array = appObject(root).optJSONArray("news") ?: return emptyList()
+        val out = mutableListOf<MediaItem>()
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i) ?: continue
+            out += MediaItem(
+                id = o.optString("link"),
+                kind = ItemKind.NEWS,
+                title = o.optString("headline"),
+                imageUrl = o.optString("image"),
+                subtitle = o.optString("feed_name"),
+                link = o.optString("link")
+            )
+        }
+        return out
+    }
+
+    /** Returns a playable stream URL for a movie / cinex film, or empty. */
+    suspend fun movieStreamUrl(movieId: String): String {
+        val root = post("movies_details", mapOf("user_id" to "", "movie_id" to movieId))
+        val o = appObject(root)
+        for (key in listOf("video_url_1080", "video_url_720", "video_url_480", "video_url")) {
+            val url = o.optString(key)
+            if (url.isNotBlank()) return url
+        }
+        return ""
+    }
+
+    /** Returns a playable stream URL for a live channel, or empty. */
+    suspend fun liveTvStreamUrl(tvId: String): String {
+        val root = post("livetv_details", mapOf("user_id" to "", "tv_id" to tvId))
+        val o = appObject(root)
+        for (key in listOf("tv_url", "tv_url2", "tv_url3")) {
+            val url = o.optString(key)
+            if (url.isNotBlank()) return url
+        }
+        return ""
+    }
+}

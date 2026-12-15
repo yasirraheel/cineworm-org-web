@@ -112,6 +112,10 @@ Route::group(['prefix' => 'v1','namespace' => 'API'], function(){
 
     Route::post('search', 'AndroidApiController@search');
 
+    // Android TV app (android-tv-app/): read-only Cinex list and news feed.
+    Route::post('cinex', 'TvApiController@cinex');
+    Route::post('news', 'TvApiController@news');
+
     Route::post('my_watchlist', 'AndroidApiController@my_watchlist');
     Route::post('watchlist_add', 'AndroidApiController@watchlist_add');
     Route::post('watchlist_remove', 'AndroidApiController@watchlist_remove');

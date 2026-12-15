@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cineworm TV</string>
+    <string name="movies">Movies</string>
+    <string name="live_tv">Live TV</string>
+    <string name="cinex">Cinex</string>
+    <string name="news">News</string>
+    <string name="news_on">News: ON</string>
+    <string name="news_off">News: OFF</string>
+    <string name="loading">Loading…</string>
+    <string name="load_failed">Could not load content. Check internet and press OK to retry.</string>
+    <string name="play">Play</string>
+    <string name="no_stream">No playable stream found for this title.</string>
+    <string name="external_player">This video opens in the browser.</string>
+</resources>
