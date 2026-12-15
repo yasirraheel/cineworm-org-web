@@ -60,18 +60,33 @@ class TvApiController extends MainAPIController
     {
         checkSignSalt($_POST['data']);
 
-        $items = Cache::remember('tv_app_rss_news', 30 * 60, function () {
+        $items = Cache::remember('tv_app_rss_news_v2', 30 * 60, function () {
             return app(RssFeedService::class)->fetchItems(30, 10);
         });
 
         $response = ['news' => []];
         foreach ($items as $item) {
+            $detailsHtml = $item['details'] ?? '';
+            // RssFeedService only reads <enclosure>, which these feeds
+            // do not send, so image was always empty. The article image
+            // is inside the full-content HTML; extract it here so the
+            // website service behaviour stays untouched.
+            $image = $item['image'] ?? '';
+            if ($image === '' && preg_match(
+                '/<img[^>]+src=["\']([^"\']+)["\']/i', $detailsHtml, $m
+            )) {
+                $image = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
+            }
             $response['news'][] = [
-                'headline' => $item['headline'] ?? '',
-                'details' => strip_tags($item['details'] ?? ''),
+                'headline' => html_entity_decode(
+                    strip_tags($item['headline'] ?? ''), ENT_QUOTES, 'UTF-8'
+                ),
+                'details' => trim(html_entity_decode(
+                    strip_tags($detailsHtml), ENT_QUOTES, 'UTF-8'
+                )),
                 'created_at' => $item['created_at'] ?? '',
                 'link' => $item['link'] ?? '',
-                'image' => $item['image'] ?? '',
+                'image' => $image,
                 'feed_name' => $item['feed_name'] ?? '',
             ];
         }

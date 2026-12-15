@@ -1,6 +1,15 @@
 package com.cineworm.tv
 
+import android.annotation.SuppressLint
+import android.content.Intent
 import android.net.Uri
+import android.util.Log
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -22,7 +31,9 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 
@@ -62,6 +73,12 @@ class PlayerActivity : AppCompatActivity() {
     private var dialogShowing: Boolean = false
     private var seekBarTracking: Boolean = false
     private var resumePlayWhenReady: Boolean = true
+    private var embedWebView: WebView? = null
+    private var embedOverlay: View? = null
+    private var embedMode: Boolean = false
+    private var embedPlaying: Boolean = true
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private val hideControlsRunnable = Runnable {
@@ -92,15 +109,25 @@ class PlayerActivity : AppCompatActivity() {
         subtitleIndex = if (subtitles.isEmpty()) -1 else 0
 
         bindViews()
-        setupControls()
-        setupPlayer()
-        showControls(focusPlay = true)
+        val first = streams.firstOrNull()?.url.orEmpty()
+        embedMode = Playback.isYouTube(first) || Playback.isVimeo(first)
+        if (embedMode) {
+            setupEmbedPlayer(first)
+        } else {
+            setupControls()
+            setupPlayer()
+            showControls(focusPlay = true)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         enterImmersive()
         player?.playWhenReady = resumePlayWhenReady
+        if (embedMode) {
+            embedWebView?.onResume()
+            embedWebView?.evaluateJavascript("window.cwPlay && cwPlay()", null)
+        }
     }
 
     override fun onPause() {
@@ -109,10 +136,20 @@ class PlayerActivity : AppCompatActivity() {
             resumePlayWhenReady = it.playWhenReady
             it.pause()
         }
+        if (embedMode) {
+            embedWebView?.evaluateJavascript("window.cwPause && cwPause()", null)
+            embedWebView?.onPause()
+        }
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        embedWebView?.apply {
+            stopLoading()
+            loadUrl("about:blank")
+            destroy()
+        }
+        embedWebView = null
         playerView.player = null
         player?.release()
         player = null
@@ -212,8 +249,20 @@ class PlayerActivity : AppCompatActivity() {
                 5_000    // buffer before re-play after a stall
             )
             .build()
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(
+                "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 " +
+                    "(KHTML, like Gecko) Chrome/120.0 Safari/537.36 CinewormTV/4.0"
+            )
+            .setDefaultRequestProperties(
+                mapOf("Referer" to Config.BASE_URL, "Origin" to Config.BASE_URL.trimEnd('/'))
+            )
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(20_000)
+            .setReadTimeoutMs(30_000)
         val exoPlayer = ExoPlayer.Builder(this)
             .setLoadControl(loadControl)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
             .build()
         player = exoPlayer
         playerView.player = exoPlayer
@@ -240,7 +289,8 @@ class PlayerActivity : AppCompatActivity() {
                     updateSelectorLabels()
                     startStream(resumePositionMs = 0)
                 } else {
-                    showError()
+                    Log.e("CinewormPlayer", "Playback failed: " + error.errorCodeName, error)
+                    showError(error.errorCodeName)
                 }
             }
         })
@@ -254,7 +304,9 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun buildMediaItem(): MediaItem {
-        val builder = MediaItem.Builder().setUri(streams[streamIndex].url)
+        val url = streams[streamIndex].url
+        val builder = MediaItem.Builder().setUri(url)
+        streamMimeType(url)?.let { builder.setMimeType(it) }
         val subtitle = subtitles.getOrNull(subtitleIndex)
         if (subtitle != null) {
             val config = MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle.url))
@@ -265,6 +317,19 @@ class PlayerActivity : AppCompatActivity() {
             builder.setSubtitleConfigurations(listOf(config))
         }
         return builder.build()
+    }
+
+    /** Explicit mime so extension-less HLS/DASH endpoints still parse. */
+    private fun streamMimeType(url: String): String? {
+        val u = url.lowercase()
+        return when {
+            ".m3u8" in u -> MimeTypes.APPLICATION_M3U8
+            ".mpd" in u -> MimeTypes.APPLICATION_MPD
+            ".mp4" in u || ".m4v" in u -> MimeTypes.VIDEO_MP4
+            ".webm" in u -> MimeTypes.VIDEO_WEBM
+            ".mkv" in u -> MimeTypes.VIDEO_MATROSKA
+            else -> null
+        }
     }
 
     private fun subtitleMimeType(url: String): String {
@@ -297,7 +362,11 @@ class PlayerActivity : AppCompatActivity() {
         showControls(focusPlay = true)
     }
 
-    private fun showError() {
+    private fun showError(reason: String = "") {
+        findViewById<TextView>(R.id.tvPlayerError).text =
+            if (reason.isBlank()) getString(R.string.player_error)
+            else getString(R.string.player_error) + "\n(" + reason + ")"
+        findViewById<Button>(R.id.btnPlayerOpenExternal).visibility = View.GONE
         errorContainer.visibility = View.VISIBLE
         controlsOverlay.visibility = View.GONE
         controlsVisible = false
@@ -448,6 +517,22 @@ class PlayerActivity : AppCompatActivity() {
         if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
         if (dialogShowing) return super.dispatchKeyEvent(event)
 
+        if (embedMode) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BACK -> {
+                    if (customView != null) exitEmbedFullscreen() else finish()
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                    if (currentFocus == null || currentFocus == embedWebView) {
+                        toggleEmbedPlayPause()
+                        return true
+                    }
+                }
+            }
+            return super.dispatchKeyEvent(event)
+        }
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> {
                 if (errorContainer.visibility == View.VISIBLE) {
@@ -518,6 +603,179 @@ class PlayerActivity : AppCompatActivity() {
         if (controlsVisible) scheduleHideControls()
         return super.dispatchKeyEvent(event)
     }
+
+
+    // ------------------------------------------------- embedded YT/Vimeo
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupEmbedPlayer(url: String) {
+        playerView.visibility = View.GONE
+        controlsOverlay.visibility = View.GONE
+        val web = findViewById<WebView>(R.id.embedWebView)
+        val overlay = findViewById<View>(R.id.embedOverlay)
+        embedWebView = web
+        embedOverlay = overlay
+        web.visibility = View.VISIBLE
+        overlay.visibility = View.VISIBLE
+        findViewById<TextView>(R.id.tvEmbedTitle).text = Ui.clean(title)
+        findViewById<View>(R.id.btnEmbedBack).setOnClickListener { finish() }
+        findViewById<View>(R.id.btnEmbedPlayPause).setOnClickListener {
+            toggleEmbedPlayPause()
+        }
+        buffering.visibility = View.VISIBLE
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            userAgentString = "Mozilla/5.0 (Linux; Android 13; Android TV) " +
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+        }
+        web.addJavascriptInterface(EmbedBridge(), "CinewormBridge")
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, pageUrl: String?) {
+                buffering.visibility = View.GONE
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                customView = view
+                customViewCallback = callback
+                (window.decorView as FrameLayout).addView(
+                    view,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+                enterImmersive()
+            }
+
+            override fun onHideCustomView() = exitEmbedFullscreen()
+        }
+        val html = if (Playback.isYouTube(url)) {
+            youTubeEmbedHtml(Playback.youTubeId(url).orEmpty())
+        } else {
+            vimeoEmbedHtml(Playback.vimeoId(url).orEmpty())
+        }
+        web.loadDataWithBaseURL(
+            Config.BASE_URL, html, "text/html", "UTF-8", null
+        )
+        findViewById<View>(R.id.btnEmbedPlayPause).requestFocus()
+    }
+
+    private fun exitEmbedFullscreen() {
+        val view = customView ?: return
+        (window.decorView as FrameLayout).removeView(view)
+        customView = null
+        customViewCallback?.onCustomViewHidden()
+        customViewCallback = null
+    }
+
+    private fun toggleEmbedPlayPause() {
+        embedPlaying = !embedPlaying
+        embedWebView?.evaluateJavascript(
+            if (embedPlaying) "window.cwPlay && cwPlay()" else "window.cwPause && cwPause()",
+            null
+        )
+        updateEmbedIcon()
+    }
+
+    private fun updateEmbedIcon() {
+        val btn = findViewById<android.widget.ImageButton>(R.id.btnEmbedPlayPause)
+        btn.setImageResource(if (embedPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+        btn.contentDescription =
+            getString(if (embedPlaying) R.string.pause else R.string.play)
+    }
+
+    inner class EmbedBridge {
+        @JavascriptInterface
+        fun onState(playing: Boolean) {
+            runOnUiThread {
+                embedPlaying = playing
+                updateEmbedIcon()
+                buffering.visibility = View.GONE
+            }
+        }
+
+        @JavascriptInterface
+        fun onEmbedError(code: String) {
+            runOnUiThread {
+                Log.e("CinewormPlayer", "Embed error: $code")
+                buffering.visibility = View.GONE
+                showEmbedBlocked()
+            }
+        }
+    }
+
+    /** Owner blocked embedding: clear message + external fallback only. */
+    private fun showEmbedBlocked() {
+        findViewById<TextView>(R.id.tvPlayerError).text =
+            getString(R.string.embed_blocked)
+        val openBtn = findViewById<Button>(R.id.btnPlayerOpenExternal)
+        val first = streams.firstOrNull()?.url.orEmpty()
+        openBtn.text = getString(
+            if (Playback.isYouTube(first)) R.string.open_in_youtube
+            else R.string.open_external
+        )
+        openBtn.visibility = View.VISIBLE
+        openBtn.setOnClickListener {
+            val target = if (Playback.isYouTube(first)) {
+                Playback.youTubeWatchUrl(first)
+            } else first
+            runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+            }
+        }
+        findViewById<Button>(R.id.btnPlayerRetry).visibility = View.GONE
+        errorContainer.visibility = View.VISIBLE
+        openBtn.requestFocus()
+    }
+
+    private fun youTubeEmbedHtml(videoId: String): String = """
+        <!DOCTYPE html><html><head><meta name="viewport"
+        content="width=device-width,initial-scale=1">
+        <style>html,body{margin:0;padding:0;background:#000;height:100%}
+        #player{width:100%;height:100%}</style></head><body>
+        <div id="player"></div>
+        <script src="https://www.youtube.com/iframe_api"></script>
+        <script>
+        var player;
+        function onYouTubeIframeAPIReady(){
+          player=new YT.Player('player',{videoId:'$videoId',
+            playerVars:{autoplay:1,playsinline:1,modestbranding:1,rel:0,controls:1},
+            events:{onReady:function(e){e.target.playVideo();},
+              onStateChange:function(e){
+                if(window.CinewormBridge) CinewormBridge.onState(e.data===1);},
+              onError:function(e){
+                if(window.CinewormBridge) CinewormBridge.onEmbedError('YT_'+e.data);}}});
+        }
+        function cwPlay(){if(player&&player.playVideo)player.playVideo();}
+        function cwPause(){if(player&&player.pauseVideo)player.pauseVideo();}
+        </script></body></html>
+    """.trimIndent()
+
+    private fun vimeoEmbedHtml(videoId: String): String = """
+        <!DOCTYPE html><html><head><meta name="viewport"
+        content="width=device-width,initial-scale=1">
+        <style>html,body{margin:0;padding:0;background:#000;height:100%}
+        iframe{width:100%;height:100%;border:0}</style></head><body>
+        <iframe id="player" allow="autoplay; fullscreen; picture-in-picture"
+        allowfullscreen
+        src="https://player.vimeo.com/video/$videoId?autoplay=1&playsinline=1"></iframe>
+        <script src="https://player.vimeo.com/api/player.js"></script>
+        <script>
+        var player=new Vimeo.Player(document.getElementById('player'));
+        player.on('play',function(){
+          if(window.CinewormBridge)CinewormBridge.onState(true);});
+        player.on('pause',function(){
+          if(window.CinewormBridge)CinewormBridge.onState(false);});
+        player.on('error',function(e){
+          if(window.CinewormBridge)CinewormBridge.onEmbedError('VIMEO_'+e.name);});
+        function cwPlay(){player.play();}
+        function cwPause(){player.pause();}
+        </script></body></html>
+    """.trimIndent()
 
     companion object {
         const val EXTRA_TITLE = "extra_title"

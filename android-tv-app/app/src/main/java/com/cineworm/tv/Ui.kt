@@ -38,6 +38,25 @@ object Ui {
         return if (s.equals("null", true)) "" else s
     }
 
+    /** Like [clean] but keeps paragraph breaks for long descriptions. */
+    fun cleanParagraphs(raw: String?): String {
+        var s = raw?.trim().orEmpty()
+        if (s.isEmpty() || s.equals("null", true)) return ""
+        s = s.replace(Regex("(?i)</p>\\s*<p[^>]*>"), "\n\n")
+            .replace(Regex("(?i)<br[^>]*>"), "\n")
+            .replace(Regex("(?i)</p>"), "\n\n")
+        repeat(2) {
+            if (s.contains('<') || s.contains('&')) {
+                @Suppress("DEPRECATION")
+                s = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    Html.fromHtml(s, Html.FROM_HTML_MODE_LEGACY).toString()
+                } else Html.fromHtml(s).toString()
+            }
+        }
+        return s.lines().joinToString("\n") { it.replace(Regex("[ \\t]+"), " ").trim() }
+            .replace(Regex("\n{3,}"), "\n\n").trim()
+    }
+
     /** True for portrait phones (bottom nav), false for TV/tablet/landscape. */
     fun isPortraitPhone(context: Context): Boolean {
         val config = context.resources.configuration

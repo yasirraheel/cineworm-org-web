@@ -125,7 +125,7 @@ class DetailsActivity : AppCompatActivity() {
         )
         setTextOrGone(R.id.tvDetailsMeta, details.metaLine())
         setTextOrGone(R.id.tvDetailsGenres, details.genres.map { Ui.clean(it) }.filter { it.isNotBlank() }.distinct().joinToString("  •  "))
-        setTextOrGone(R.id.tvDescription, details.description)
+        setDescription(details.description)
         setTextOrGone(
             R.id.tvCast,
             if (details.cast.isEmpty()) ""
@@ -162,7 +162,7 @@ class DetailsActivity : AppCompatActivity() {
             } else category
         )
         setTextOrGone(R.id.tvDetailsGenres, "")
-        setTextOrGone(R.id.tvDescription, details.description)
+        setDescription(details.description)
         setTextOrGone(R.id.tvCast, "")
         setTextOrGone(R.id.tvDirector, "")
         bindRelated(details.related, getString(R.string.related_channels))
@@ -171,6 +171,36 @@ class DetailsActivity : AppCompatActivity() {
             Playback.play(this, title, details.streams, isLive = true)
         }
         return true
+    }
+
+    private var descriptionExpanded = false
+
+    /** Collapsed to 6 lines with Read more, never a wall of text. */
+    private fun setDescription(raw: String) {
+        val view = findViewById<TextView>(R.id.tvDescription)
+        val readMore = findViewById<TextView>(R.id.tvReadMore)
+        // Trim trailing credits/URL blocks from the collapsed view source.
+        var text = Ui.cleanParagraphs(raw)
+        val creditMarkers = listOf("\nCredits", " Credits \u00a9", "\nFull credits")
+        for (marker in creditMarkers) {
+            val idx = text.indexOf(marker)
+            if (idx > 200) text = text.substring(0, idx).trim()
+        }
+        view.text = text
+        view.visibility = if (text.isBlank()) View.GONE else View.VISIBLE
+        descriptionExpanded = false
+        view.maxLines = 6
+        view.ellipsize = android.text.TextUtils.TruncateAt.END
+        val long = text.length > 320 || text.count { it == '\n' } > 5
+        readMore.visibility = if (long && text.isNotBlank()) View.VISIBLE else View.GONE
+        readMore.text = getString(R.string.read_more)
+        readMore.setOnClickListener {
+            descriptionExpanded = !descriptionExpanded
+            view.maxLines = if (descriptionExpanded) Int.MAX_VALUE else 6
+            readMore.text = getString(
+                if (descriptionExpanded) R.string.read_less else R.string.read_more
+            )
+        }
     }
 
     private fun setTextOrGone(id: Int, text: String) {

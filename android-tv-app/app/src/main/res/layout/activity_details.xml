@@ -134,9 +134,25 @@
                     android:layout_width="match_parent"
                     android:maxWidth="720dp"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:lineSpacingMultiplier="1.35"
+                    android:maxLines="6"
                     android:textColor="@color/text_primary"
-                    android:lineSpacingMultiplier="1.25"
-                    android:textSize="@dimen/body_text_size" />
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvReadMore"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:focusable="true"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp"
+                    android:text="@string/read_more"
+                    android:textColor="@color/accent"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/tvCast"
@@ -175,6 +191,13 @@
             </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="88dp"
+        android:layout_gravity="top"
+        android:background="@drawable/gradient_bottom"
+        android:rotation="180" />
 
     <ImageButton
         android:id="@+id/btnDetailsBack"

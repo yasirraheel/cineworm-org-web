@@ -126,10 +126,18 @@ object ApiClient {
                 title = o.str("headline"),
                 imageUrl = o.str("image"),
                 subtitle = o.str("feed_name"),
-                link = o.str("link")
+                link = o.str("link"),
+                excerpt = Ui.clean(o.optString("details")),
+                date = formatNewsDate(o.str("created_at"))
             )
         }
         return out.filter { it.title.isNotBlank() && it.link.isNotBlank() }
+    }
+
+    /** "Tue, 15 Dec 2026 12:38:42 +0000" -> "15 Dec 2026". */
+    private fun formatNewsDate(raw: String): String {
+        val m = Regex("""(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})""").find(raw)
+        return if (m != null) "${m.groupValues[1]} ${m.groupValues[2]} ${m.groupValues[3]}" else ""
     }
 
     /**
@@ -207,7 +215,7 @@ object ApiClient {
             // image, the poster is the fallback.
             backdropUrl = o.str("movie_image").ifBlank { poster },
             posterUrl = poster,
-            description = o.str("description"),
+            description = Ui.cleanParagraphs(o.optString("description")),
             releaseDate = o.str("release_date"),
             imdbRating = o.str("imdb_rating"),
             contentRating = o.str("content_rating"),
@@ -245,7 +253,7 @@ object ApiClient {
             id = tvId,
             title = o.str("tv_title"),
             logoUrl = o.str("tv_logo"),
-            description = o.str("description"),
+            description = Ui.cleanParagraphs(o.optString("description")),
             category = o.str("category_name"),
             streams = streams,
             related = parseLiveTv(o.optJSONArray("related_live_tv"))

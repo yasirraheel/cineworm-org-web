@@ -21,26 +21,55 @@ object Playback {
         subtitles: List<SubtitleOption> = emptyList(),
         isLive: Boolean = false
     ) {
-        val playable = streams.filter { it.url.isNotBlank() }
+        val playable = streams.map { it.copy(url = extractEmbedSrc(it.url)) }
+            .filter { it.url.isNotBlank() }
         if (playable.isEmpty()) {
             Toast.makeText(context, R.string.no_stream, Toast.LENGTH_LONG).show()
             return
         }
-        // YouTube videos must open in YouTube itself, never in the app
-        // player. If the preferred stream is YouTube, or every stream is
-        // YouTube, hand off externally. YouTube entries are also stripped
-        // from the quality list so they can never reach ExoPlayer.
-        val direct = playable.filterNot { isYouTube(it.url) }
-        if (isYouTube(playable.first().url) || direct.isEmpty()) {
-            openYouTube(context, playable.first { isYouTube(it.url) }.url)
-            return
-        }
+        // YouTube/Vimeo page links play EMBEDDED inside the app player
+        // screen (official iframe player in a WebView). They are not
+        // direct media files, so ExoPlayer can never play them; that
+        // was the "stream could not be played" failure. Direct
+        // HLS/DASH/MP4 streams stay in ExoPlayer. PlayerActivity
+        // decides per stream, so all options are passed through.
+        val direct = playable
         val intent = Intent(context, PlayerActivity::class.java)
         intent.putExtra(PlayerActivity.EXTRA_TITLE, Ui.clean(title))
         intent.putExtra(PlayerActivity.EXTRA_STREAMS, streamsToJson(direct))
         intent.putExtra(PlayerActivity.EXTRA_SUBTITLES, subtitlesToJson(subtitles))
         intent.putExtra(PlayerActivity.EXTRA_IS_LIVE, isLive)
         context.startActivity(intent)
+    }
+
+    /** Live TV API sometimes returns a full <iframe ...> embed snippet. */
+    fun extractEmbedSrc(url: String): String {
+        val trimmed = url.trim()
+        if (!trimmed.startsWith("<")) return trimmed
+        val match = Regex("src=[\"']([^\"']+)[\"']").find(trimmed)
+        return match?.groupValues?.get(1)?.trim() ?: trimmed
+    }
+
+    fun isVimeo(url: String): Boolean {
+        val u = extractEmbedSrc(url).lowercase()
+        return u.contains("vimeo.com/")
+    }
+
+    fun vimeoId(url: String): String? {
+        val uri = runCatching { Uri.parse(extractEmbedSrc(url)) }.getOrNull() ?: return null
+        return uri.pathSegments?.lastOrNull { it.all { c -> c.isDigit() } }
+    }
+
+    fun youTubeId(url: String): String? {
+        val uri = runCatching { Uri.parse(extractEmbedSrc(url)) }.getOrNull() ?: return null
+        val host = uri.host.orEmpty().lowercase()
+        val segments = uri.pathSegments.orEmpty()
+        return when {
+            host.contains("youtu.be") -> segments.firstOrNull()
+            segments.firstOrNull() in listOf("embed", "shorts", "live", "v") ->
+                segments.getOrNull(1)
+            else -> uri.getQueryParameter("v")
+        }?.takeIf { it.isNotBlank() }
     }
 
     /** youtube.com/watch, /embed/, /shorts/, /live/, youtu.be, m./music. */
@@ -103,8 +132,8 @@ object Playback {
             (0 until array.length()).mapNotNull { i ->
                 val o = array.optJSONObject(i) ?: return@mapNotNull null
                 val url = Ui.clean(o.optString("url"))
-                if (url.isBlank() || isYouTube(url)) null
-                else StreamOption(Ui.clean(o.optString("label")).ifBlank { "Auto" }, url)
+                if (url.isBlank()) null
+                else StreamOption(Ui.clean(o.optString("label")).ifBlank { "Auto" }, extractEmbedSrc(url))
             }
         }.getOrDefault(emptyList())
     }

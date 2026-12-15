@@ -8,7 +8,9 @@ data class MediaItem(
     val title: String,
     val imageUrl: String,
     val subtitle: String = "",
-    val link: String = ""
+    val link: String = "",
+    val excerpt: String = "",
+    val date: String = ""
 ) {
     /** Portrait poster cards for films, landscape cards for TV/news. */
     val wide: Boolean get() = kind == ItemKind.LIVE_TV || kind == ItemKind.NEWS

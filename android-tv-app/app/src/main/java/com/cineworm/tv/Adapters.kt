@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView
 class CardAdapter(
     private val items: List<MediaItem>,
     private val grid: Boolean = false,
+    private val spanCount: Int = 3,
     private val onFocused: ((Int) -> Unit)? = null,
     private val onClick: (MediaItem) -> Unit
 ) : RecyclerView.Adapter<CardAdapter.Holder>() {
@@ -25,12 +26,19 @@ class CardAdapter(
         val poster: ImageView = view.findViewById(R.id.ivPoster)
         val title: TextView = view.findViewById(R.id.tvTitle)
         val subtitle: TextView = view.findViewById(R.id.tvSubtitle)
+        val excerpt: TextView? = view.findViewById(R.id.tvExcerpt)
     }
 
-    override fun getItemViewType(position: Int): Int = if (items[position].wide) 1 else 0
+    override fun getItemViewType(position: Int): Int = when {
+        items[position].kind == ItemKind.NEWS -> 2
+        items[position].wide -> 1
+        else -> 0
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val layout = when {
+            viewType == 2 && grid -> R.layout.item_news_card_grid
+            viewType == 2 -> R.layout.item_news_card
             viewType == 1 && grid -> R.layout.item_wide_card_grid
             viewType == 1 -> R.layout.item_wide_card
             grid -> R.layout.item_card_grid
@@ -46,17 +54,34 @@ class CardAdapter(
         val item = items[position]
         sizeCard(holder, item)
         holder.title.text = Ui.clean(item.title)
-        holder.subtitle.text = Ui.clean(item.subtitle)
+        if (item.kind == ItemKind.NEWS) {
+            val meta = listOf(Ui.clean(item.subtitle), Ui.clean(item.date))
+                .filter { it.isNotBlank() }.joinToString("  •  ")
+            holder.subtitle.text = meta
+            holder.subtitle.visibility = if (meta.isBlank()) View.GONE else View.VISIBLE
+            holder.excerpt?.text = Ui.clean(item.excerpt)
+            holder.excerpt?.visibility =
+                if (item.excerpt.isBlank()) View.GONE else View.VISIBLE
+            // No image from the feed: no empty grey area at all.
+            holder.poster.visibility =
+                if (item.imageUrl.isBlank()) View.GONE else View.VISIBLE
+        } else {
+            holder.subtitle.text = Ui.clean(item.subtitle)
+        }
         // Meta line is revealed on focus; title always stays readable.
-        holder.subtitle.visibility =
-            if (item.subtitle.isBlank() || !holder.root.hasFocus()) View.GONE else View.VISIBLE
+        if (item.kind != ItemKind.NEWS) {
+            holder.subtitle.visibility =
+                if (item.subtitle.isBlank() || !holder.root.hasFocus()) View.GONE else View.VISIBLE
+        }
         // Always centerCrop: no black bars on any card.
         Ui.loadImage(holder.poster, item.imageUrl)
         holder.root.contentDescription = Ui.clean(item.title)
         holder.root.setOnClickListener { onClick(item) }
         Ui.focusScale(holder.root, 1.1f) { hasFocus ->
-            holder.subtitle.visibility =
-                if (hasFocus && item.subtitle.isNotBlank()) View.VISIBLE else View.GONE
+            if (item.kind != ItemKind.NEWS) {
+                holder.subtitle.visibility =
+                    if (hasFocus && item.subtitle.isNotBlank()) View.VISIBLE else View.GONE
+            }
             if (hasFocus) onFocused?.invoke(holder.bindingAdapterPosition)
         }
     }
@@ -72,15 +97,25 @@ class CardAdapter(
         val metrics = context.resources.displayMetrics
         val screenDp = metrics.widthPixels / metrics.density
         if (grid) {
-            // Poster height follows the column width once laid out.
-            holder.poster.post {
-                val w = holder.root.width
-                if (w > 0) {
+            // Deterministic: column width from screen width and span.
+            // (Reading holder.root.width in post{} raced the layout pass
+            // and could return the full RecyclerView width, producing
+            // the tall thin strips seen on the Movies grid.)
+            val paddingDp = Ui.dp(context, 16) * 2
+            val marginsDp = Ui.dp(context, 14) * spanCount
+            val columnPx = ((metrics.widthPixels - paddingDp - marginsDp) / spanCount)
+                .coerceAtLeast(Ui.dp(context, 80))
+            if (item.kind == ItemKind.NEWS) {
+                if (item.imageUrl.isNotBlank()) {
                     val lp = holder.poster.layoutParams
-                    lp.height = if (item.wide) (w * 9 / 16) else (w * 3 / 2)
+                    lp.height = columnPx * 9 / 16
                     holder.poster.layoutParams = lp
                 }
+                return
             }
+            val lp = holder.poster.layoutParams
+            lp.height = if (item.wide) columnPx * 9 / 16 else columnPx * 3 / 2
+            holder.poster.layoutParams = lp
             return
         }
         if (!Ui.isPortraitPhone(context)) return

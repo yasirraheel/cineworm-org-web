@@ -157,3 +157,30 @@ brace balance checked. First real compile is in Android Studio.
   black bars, single meta line for live channels.
 - YouTube links always open in the YouTube app/browser, never in the
   in-app player. YouTube entries are removed from quality choices.
+
+## v4 fixes (15 Dec 2026)
+
+- Movies grid: card height now computed deterministically from column
+  width (true 2:3 poster). The old post-layout measurement could read
+  the full RecyclerView width and produce tall thin strips.
+- News: live API returned `image: ""` for all 30 items (RSS service
+  only read `<enclosure>`). TvApiController now extracts the article
+  image from the full-content HTML. App shows a compact text card
+  (feed, date, headline, excerpt) with no empty image area when an
+  item truly has no image.
+- Details: description collapsed to 6 lines with Read more, paragraph
+  breaks kept, trailing credits trimmed, back button over a scrim.
+- Player root cause: catalogue streams are page links, not media
+  files. Survey of first 60 movies: 58 YouTube, 2 Vimeo, 0 direct
+  HLS/MP4. Both Live TV channels are YouTube (one as a full iframe
+  snippet, now parsed). ExoPlayer cannot play a YouTube/Vimeo page,
+  hence "This stream could not be played."
+- YouTube and Vimeo now play EMBEDDED inside the app player screen
+  via the official iframe APIs in a WebView, with back/title/
+  play-pause overlay, fullscreen handling and lifecycle pause.
+  If an owner blocks embedding, a clear message shows with an
+  Open in YouTube fallback button for that video only.
+- Direct streams (HLS/DASH/MP4/WebM/MKV) stay in ExoPlayer with
+  browser user-agent, Referer/Origin headers, cross-protocol
+  redirects and explicit mime types. Playback errors now show the
+  ExoPlayer error code name and are logged (CinewormPlayer tag).

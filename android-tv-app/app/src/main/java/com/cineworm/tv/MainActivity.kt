@@ -456,8 +456,10 @@ class MainActivity : AppCompatActivity() {
         rvGrid.isFocusable = false
         rvGrid.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         rvGrid.post {
-            rvGrid.layoutManager = GridLayoutManager(this, spanFor(rvGrid, wide))
-            rvGrid.adapter = CardAdapter(items, grid = true) { item -> onItemClicked(item) }
+            val span = spanFor(rvGrid, wide)
+            rvGrid.layoutManager = GridLayoutManager(this, span)
+            rvGrid.adapter =
+                CardAdapter(items, grid = true, spanCount = span) { item -> onItemClicked(item) }
         }
     }
 
@@ -691,10 +693,11 @@ class MainActivity : AppCompatActivity() {
             } else {
                 tvSearchStatus.visibility = View.GONE
                 rvSearchResults.post {
-                    rvSearchResults.layoutManager =
-                        GridLayoutManager(this@MainActivity, spanFor(rvSearchResults, wide = false))
-                    rvSearchResults.adapter =
-                        CardAdapter(results, grid = true) { item -> onItemClicked(item) }
+                    val span = spanFor(rvSearchResults, wide = false)
+                    rvSearchResults.layoutManager = GridLayoutManager(this@MainActivity, span)
+                    rvSearchResults.adapter = CardAdapter(results, grid = true, spanCount = span) {
+                        item -> onItemClicked(item)
+                    }
                 }
             }
         }
