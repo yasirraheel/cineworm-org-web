@@ -54,13 +54,14 @@ data class MovieDetails(
     /** "8.4 IMDb  •  2023  •  2h 10m  •  PG-13" style line, blanks skipped. */
     fun metaLine(): String {
         val parts = mutableListOf<String>()
-        if (imdbRating.isNotBlank() && imdbRating != "0" && imdbRating != "0.0") {
+        fun usable(v: String) = v.isNotBlank() && !v.equals("null", true)
+        if (usable(imdbRating) && imdbRating != "0" && imdbRating != "0.0") {
             parts += "$imdbRating IMDb"
         }
-        if (year.isNotBlank()) parts += year
-        if (duration.isNotBlank()) parts += duration
-        if (contentRating.isNotBlank()) parts += contentRating
-        if (language.isNotBlank()) parts += language
+        if (usable(year)) parts += year
+        if (usable(duration)) parts += duration
+        if (usable(contentRating)) parts += contentRating
+        if (usable(language)) parts += language
         return parts.joinToString("  •  ")
     }
 }

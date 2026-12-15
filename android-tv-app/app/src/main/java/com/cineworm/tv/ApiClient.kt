@@ -50,6 +50,9 @@ object ApiClient {
             }
         }
 
+    /** optString returns "null" for JSON null; always clean API text. */
+    private fun JSONObject.str(key: String): String = Ui.clean(optString(key))
+
     private fun appObject(root: JSONObject): JSONObject =
         root.optJSONObject("VIDEO_STREAMING_APP") ?: JSONObject()
 
@@ -59,14 +62,14 @@ object ApiClient {
         for (i in 0 until array.length()) {
             val o = array.optJSONObject(i) ?: continue
             out += MediaItem(
-                id = o.optString("movie_id"),
+                id = o.str("movie_id"),
                 kind = kind,
-                title = o.optString("movie_title"),
-                imageUrl = o.optString("movie_poster"),
-                subtitle = o.optString("movie_duration")
+                title = o.str("movie_title"),
+                imageUrl = o.str("movie_poster"),
+                subtitle = o.str("movie_duration")
             )
         }
-        return out.filter { it.id.isNotBlank() }
+        return out.filter { it.id.isNotBlank() && it.title.isNotBlank() }
     }
 
     private fun parseLiveTv(array: JSONArray?): List<MediaItem> {
@@ -75,13 +78,13 @@ object ApiClient {
         for (i in 0 until array.length()) {
             val o = array.optJSONObject(i) ?: continue
             out += MediaItem(
-                id = o.optString("tv_id"),
+                id = o.str("tv_id"),
                 kind = ItemKind.LIVE_TV,
-                title = o.optString("tv_title"),
-                imageUrl = o.optString("tv_logo")
+                title = o.str("tv_title"),
+                imageUrl = o.str("tv_logo")
             )
         }
-        return out.filter { it.id.isNotBlank() }
+        return out.filter { it.id.isNotBlank() && it.title.isNotBlank() }
     }
 
     suspend fun movies(): List<MediaItem> {
@@ -118,15 +121,15 @@ object ApiClient {
         for (i in 0 until array.length()) {
             val o = array.optJSONObject(i) ?: continue
             out += MediaItem(
-                id = o.optString("link"),
+                id = o.str("link"),
                 kind = ItemKind.NEWS,
-                title = o.optString("headline"),
-                imageUrl = o.optString("image"),
-                subtitle = o.optString("feed_name"),
-                link = o.optString("link")
+                title = o.str("headline"),
+                imageUrl = o.str("image"),
+                subtitle = o.str("feed_name"),
+                link = o.str("link")
             )
         }
-        return out
+        return out.filter { it.title.isNotBlank() && it.link.isNotBlank() }
     }
 
     /**
@@ -149,12 +152,12 @@ object ApiClient {
         for (i in 0 until array.length()) {
             val o = array.optJSONObject(i)
             if (o == null) {
-                val s = array.optString(i)
+                val s = Ui.clean(array.optString(i))
                 if (s.isNotBlank()) out += s
                 continue
             }
             for (key in keys) {
-                val s = o.optString(key)
+                val s = o.str(key)
                 if (s.isNotBlank()) {
                     out += s
                     break
@@ -181,7 +184,7 @@ object ApiClient {
             "Auto" to "video_url"
         )
         for ((label, key) in qualityFields) {
-            val url = o.optString(key)
+            val url = o.str(key)
             if (url.isNotBlank() && streams.none { it.url == url }) {
                 streams += StreamOption(label, url)
             }
@@ -189,28 +192,28 @@ object ApiClient {
 
         val subtitles = mutableListOf<SubtitleOption>()
         for (n in 1..3) {
-            val url = o.optString("subtitle_url$n")
+            val url = o.str("subtitle_url$n")
             if (url.isNotBlank()) {
-                val label = o.optString("subtitle_language$n").ifBlank { "Subtitle $n" }
+                val label = o.str("subtitle_language$n").ifBlank { "Subtitle $n" }
                 subtitles += SubtitleOption(label, url)
             }
         }
 
-        val poster = o.optString("movie_poster")
+        val poster = o.str("movie_poster")
         return MovieDetails(
             id = movieId,
-            title = o.optString("movie_title"),
+            title = o.str("movie_title"),
             // No separate backdrop field exists; movie_image is the full
             // image, the poster is the fallback.
-            backdropUrl = o.optString("movie_image").ifBlank { poster },
+            backdropUrl = o.str("movie_image").ifBlank { poster },
             posterUrl = poster,
-            description = o.optString("description"),
-            releaseDate = o.optString("release_date"),
-            imdbRating = o.optString("imdb_rating"),
-            contentRating = o.optString("content_rating"),
-            duration = o.optString("movie_duration"),
+            description = o.str("description"),
+            releaseDate = o.str("release_date"),
+            imdbRating = o.str("imdb_rating"),
+            contentRating = o.str("content_rating"),
+            duration = o.str("movie_duration"),
             genres = nameList(o.optJSONArray("genre_list"), "genre_name", "name"),
-            language = o.optString("language_name"),
+            language = o.str("language_name"),
             cast = nameList(o.optJSONArray("actor_list"), "actor_name", "name"),
             directors = nameList(o.optJSONArray("director_list"), "director_name", "name"),
             streams = streams,
@@ -232,7 +235,7 @@ object ApiClient {
             "Server 3" to "tv_url3"
         )
         for ((label, key) in fields) {
-            val url = o.optString(key)
+            val url = o.str(key)
             if (url.isNotBlank() && streams.none { it.url == url }) {
                 streams += StreamOption(label, url)
             }
@@ -240,10 +243,10 @@ object ApiClient {
 
         return LiveDetails(
             id = tvId,
-            title = o.optString("tv_title"),
-            logoUrl = o.optString("tv_logo"),
-            description = o.optString("description"),
-            category = o.optString("category_name"),
+            title = o.str("tv_title"),
+            logoUrl = o.str("tv_logo"),
+            description = o.str("description"),
+            category = o.str("category_name"),
             streams = streams,
             related = parseLiveTv(o.optJSONArray("related_live_tv"))
                 .filter { it.id != tvId }

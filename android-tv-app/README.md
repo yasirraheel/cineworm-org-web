@@ -143,3 +143,17 @@ Static checks only (no Android SDK in the build environment): XML files
 parsed, resource references (`R.id`, `R.layout`, `R.drawable`, `R.string`,
 `R.color`, `R.dimen`, `R.style`) cross-checked against definitions, Kotlin
 brace balance checked. First real compile is in Android Studio.
+
+
+## v3 (15 Dec 2026)
+
+- Portrait phone layout: bottom navigation + top bar (Netflix mobile
+  style), full-width hero, equal single-line Play / More Info buttons,
+  search stacked with system keyboard. Landscape, tablet and TV keep
+  the left rail.
+- API text is sanitised everywhere: JSON null never shows as "null",
+  HTML tags and entities (&rsquo; etc.) in descriptions are decoded.
+- Details screen: smaller wrapping title, centerCrop images with no
+  black bars, single meta line for live channels.
+- YouTube links always open in the YouTube app/browser, never in the
+  in-app player. YouTube entries are removed from quality choices.

@@ -19,6 +19,7 @@
             android:orientation="vertical">
 
             <FrameLayout
+                android:id="@+id/detailsHeader"
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/hero_height">
 
@@ -67,12 +68,13 @@
 
                         <TextView
                             android:id="@+id/tvDetailsTitle"
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
-                            android:maxLines="2"
+                            android:lineSpacingMultiplier="1.05"
+                            android:maxLines="3"
                             android:textColor="@color/text_primary"
-                            android:textSize="@dimen/hero_title_size"
+                            android:textSize="@dimen/details_title_size"
                             android:textStyle="bold" />
 
                         <TextView
@@ -101,7 +103,9 @@
                             android:drawablePadding="8dp"
                             android:drawableTint="#000000"
                             android:focusable="true"
-                            android:minWidth="160dp"
+                            android:minWidth="150dp"
+                            android:maxLines="1"
+                            android:singleLine="true"
                             android:paddingStart="26dp"
                             android:paddingTop="13dp"
                             android:paddingEnd="26dp"
@@ -131,7 +135,8 @@
                     android:maxWidth="720dp"
                     android:layout_height="wrap_content"
                     android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
+                    android:lineSpacingMultiplier="1.25"
+                    android:textSize="@dimen/body_text_size" />
 
                 <TextView
                     android:id="@+id/tvCast"

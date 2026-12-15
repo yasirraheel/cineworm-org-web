@@ -44,20 +44,56 @@ class CardAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val item = items[position]
-        holder.title.text = item.title
-        holder.subtitle.text = item.subtitle
+        sizeCard(holder, item)
+        holder.title.text = Ui.clean(item.title)
+        holder.subtitle.text = Ui.clean(item.subtitle)
         // Meta line is revealed on focus; title always stays readable.
         holder.subtitle.visibility =
             if (item.subtitle.isBlank() || !holder.root.hasFocus()) View.GONE else View.VISIBLE
-        // Live logos look better fitted than cropped.
-        Ui.loadImage(holder.poster, item.imageUrl, fitCenter = item.kind == ItemKind.LIVE_TV)
-        holder.root.contentDescription = item.title
+        // Always centerCrop: no black bars on any card.
+        Ui.loadImage(holder.poster, item.imageUrl)
+        holder.root.contentDescription = Ui.clean(item.title)
         holder.root.setOnClickListener { onClick(item) }
         Ui.focusScale(holder.root, 1.1f) { hasFocus ->
             holder.subtitle.visibility =
                 if (hasFocus && item.subtitle.isNotBlank()) View.VISIBLE else View.GONE
             if (hasFocus) onFocused?.invoke(holder.bindingAdapterPosition)
         }
+    }
+
+    /**
+     * Portrait phone rows show about 2.3 posters / one wide card peeking,
+     * scaled to the actual screen width. Grid cards keep match_parent
+     * width but get a true 2:3 / 16:9 poster height. TV/landscape keep
+     * the dimens sizes.
+     */
+    private fun sizeCard(holder: Holder, item: MediaItem) {
+        val context = holder.root.context
+        val metrics = context.resources.displayMetrics
+        val screenDp = metrics.widthPixels / metrics.density
+        if (grid) {
+            // Poster height follows the column width once laid out.
+            holder.poster.post {
+                val w = holder.root.width
+                if (w > 0) {
+                    val lp = holder.poster.layoutParams
+                    lp.height = if (item.wide) (w * 9 / 16) else (w * 3 / 2)
+                    holder.poster.layoutParams = lp
+                }
+            }
+            return
+        }
+        if (!Ui.isPortraitPhone(context)) return
+        val widthDp = if (item.wide) screenDp * 0.84f else screenDp / 2.35f
+        val rootLp = holder.root.layoutParams
+        rootLp.width = Ui.dp(context, widthDp.toInt())
+        holder.root.layoutParams = rootLp
+        val posterLp = holder.poster.layoutParams
+        posterLp.height = Ui.dp(
+            context,
+            (if (item.wide) widthDp * 9f / 16f else widthDp * 3f / 2f).toInt()
+        )
+        holder.poster.layoutParams = posterLp
     }
 
     override fun onViewRecycled(holder: Holder) {
@@ -96,7 +132,7 @@ class RowAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val row = rows[position]
-        holder.title.text = row.title
+        holder.title.text = Ui.clean(row.title)
         val context = holder.itemView.context
         holder.cards.layoutManager =
             LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)

@@ -3,6 +3,7 @@ package com.cineworm.tv
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -47,7 +48,8 @@ class MainActivity : AppCompatActivity() {
         val root: View,
         val indicator: View,
         val icon: ImageView,
-        val label: TextView
+        val label: TextView,
+        val bottom: Boolean = false
     )
 
     private lateinit var navRail: LinearLayout
@@ -116,12 +118,102 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         bindViews()
         buildNavRail()
+        buildBottomNav()
+        applyResponsiveLayout()
         setupHome()
         setupSearch()
         setupSettings()
         findViewById<Button>(R.id.btnRetry).setOnClickListener { loadContent() }
         showSection(Section.HOME)
         loadContent()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyResponsiveLayout()
+        buildHomeRows()
+        if (section != Section.HOME && section != Section.SEARCH &&
+            section != Section.SETTINGS
+        ) bindGrid(section)
+    }
+
+    /**
+     * Portrait phone: Netflix-mobile layout with top bar + bottom
+     * navigation, full-width hero, equal-width single-line buttons, and
+     * search stacked vertically with the system keyboard. Landscape,
+     * tablet and TV keep the left rail.
+     */
+    private fun applyResponsiveLayout() {
+        val portraitPhone = Ui.isPortraitPhone(this)
+        navRail.visibility = if (portraitPhone) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.topBar).visibility =
+            if (portraitPhone) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.bottomNav).visibility =
+            if (portraitPhone) View.VISIBLE else View.GONE
+
+        // Hero height follows screen width in portrait so it never
+        // swallows the phone screen; dimens rule elsewhere.
+        val heroLp = heroContainer.layoutParams
+        heroLp.height = if (portraitPhone) {
+            val widthDp = resources.displayMetrics.widthPixels /
+                resources.displayMetrics.density
+            Ui.dp(this, (widthDp * 0.92f).toInt().coerceIn(280, 380))
+        } else {
+            resources.getDimensionPixelSize(R.dimen.hero_height)
+        }
+        heroContainer.layoutParams = heroLp
+        tvHeroDesc.maxLines = if (portraitPhone) 2 else 3
+
+        // Buttons share the row equally on phones: fixed share of width,
+        // one line each, never wrapping letter by letter.
+        val play = findViewById<Button>(R.id.btnHeroPlay)
+        val info = findViewById<Button>(R.id.btnHeroInfo)
+        for (button in listOf(play, info)) {
+            val lp = button.layoutParams as LinearLayout.LayoutParams
+            if (portraitPhone) {
+                lp.width = 0
+                lp.weight = 1f
+                button.minWidth = 0
+            } else {
+                lp.width = LinearLayout.LayoutParams.WRAP_CONTENT
+                lp.weight = 0f
+            }
+            button.layoutParams = lp
+            button.maxLines = 1
+            button.isSingleLine = true
+        }
+
+        // Search: stack in portrait, hide the remote keyboard (system
+        // keyboard is used on touch phones), side by side elsewhere.
+        val search = searchContainer as LinearLayout
+        val left = findViewById<LinearLayout>(R.id.searchLeft)
+        val right = findViewById<LinearLayout>(R.id.searchRight)
+        search.orientation =
+            if (portraitPhone) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        rvKeys.visibility = if (portraitPhone) View.GONE else View.VISIBLE
+        val leftLp = left.layoutParams as LinearLayout.LayoutParams
+        val rightLp = right.layoutParams as LinearLayout.LayoutParams
+        if (portraitPhone) {
+            leftLp.width = LinearLayout.LayoutParams.MATCH_PARENT
+            leftLp.height = LinearLayout.LayoutParams.WRAP_CONTENT
+            leftLp.weight = 0f
+            rightLp.width = LinearLayout.LayoutParams.MATCH_PARENT
+            rightLp.height = 0
+            rightLp.weight = 1f
+            rightLp.marginStart = 0
+            rightLp.topMargin = Ui.dp(this, 14)
+        } else {
+            leftLp.width = 0
+            leftLp.height = LinearLayout.LayoutParams.MATCH_PARENT
+            leftLp.weight = 2f
+            rightLp.width = 0
+            rightLp.height = LinearLayout.LayoutParams.MATCH_PARENT
+            rightLp.weight = 3f
+            rightLp.marginStart = Ui.dp(this, 24)
+            rightLp.topMargin = 0
+        }
+        left.layoutParams = leftLp
+        right.layoutParams = rightLp
     }
 
     override fun onResume() {
@@ -222,10 +314,48 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun buildBottomNav() {
+        val container = findViewById<LinearLayout>(R.id.bottomNav)
+        val items = listOf(
+            Triple(Section.HOME, R.string.home, R.drawable.ic_home),
+            Triple(Section.MOVIES, R.string.movies, R.drawable.ic_movie),
+            Triple(Section.LIVE_TV, R.string.live_tv, R.drawable.ic_live_tv),
+            Triple(Section.CINEX, R.string.cinex, R.drawable.ic_cinex),
+            Triple(Section.NEWS, R.string.news, R.drawable.ic_news),
+            Triple(Section.SEARCH, R.string.search, R.drawable.ic_search),
+            Triple(Section.SETTINGS, R.string.settings, R.drawable.ic_settings)
+        )
+        val inflater = LayoutInflater.from(this)
+        for ((sec, labelRes, iconRes) in items) {
+            val root = inflater.inflate(R.layout.item_bottom_nav, container, false)
+            val entry = NavEntry(
+                section = sec,
+                root = root,
+                indicator = root.findViewById(R.id.navIndicator),
+                icon = root.findViewById(R.id.ivNavIcon),
+                label = root.findViewById(R.id.tvNavLabel),
+                bottom = true
+            )
+            entry.icon.setImageResource(iconRes)
+            entry.label.setText(labelRes)
+            root.contentDescription = getString(labelRes)
+            root.setOnClickListener { showSection(sec) }
+            root.setOnFocusChangeListener { _, hasFocus ->
+                updateNavEntryStyle(entry, hasFocus)
+            }
+            container.addView(root)
+            navEntries += entry
+        }
+        updateNewsNavVisibility()
+    }
+
     private fun updateNewsNavVisibility() {
         val visible = Prefs.newsEnabled(this)
-        navEntries.firstOrNull { it.section == Section.NEWS }?.root?.visibility =
-            if (visible) View.VISIBLE else View.GONE
+        for (entry in navEntries) {
+            if (entry.section == Section.NEWS) {
+                entry.root.visibility = if (visible) View.VISIBLE else View.GONE
+            }
+        }
     }
 
     private fun updateNavStyles() {
@@ -244,7 +374,7 @@ class MainActivity : AppCompatActivity() {
         }
         entry.icon.setColorFilter(ContextCompat.getColor(this, colorRes))
         entry.label.setTextColor(ContextCompat.getColor(this, colorRes))
-        entry.label.textSize = if (selected) 18f else 17f
+        if (!entry.bottom) entry.label.textSize = if (selected) 18f else 17f
     }
 
     private fun setRailExpanded(expanded: Boolean) {
@@ -255,7 +385,7 @@ class MainActivity : AppCompatActivity() {
         val from = navRail.width.takeIf { it > 0 } ?: collapsedPx
         val to = if (expanded) expandedPx else collapsedPx
         if (expanded) {
-            for (entry in navEntries) entry.label.visibility = View.VISIBLE
+            for (entry in navEntries) if (!entry.bottom) entry.label.visibility = View.VISIBLE
             tvLogo.text = getString(R.string.app_name).uppercase()
             tvLogo.textSize = 20f
             tvLogo.gravity = android.view.Gravity.CENTER
@@ -272,7 +402,7 @@ class MainActivity : AppCompatActivity() {
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
                     if (!railExpanded) {
-                        for (entry in navEntries) entry.label.visibility = View.GONE
+                        for (entry in navEntries) if (!entry.bottom) entry.label.visibility = View.GONE
                         tvLogo.text = "C"
                         tvLogo.textSize = 34f
                     }
@@ -332,6 +462,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun spanFor(recycler: RecyclerView, wide: Boolean): Int {
+        if (Ui.isPortraitPhone(this)) return if (wide) 1 else 3
         val cardPx = resources.getDimensionPixelSize(
             if (wide) R.dimen.wide_card_width else R.dimen.card_width
         ) + Ui.dp(this, 14)
@@ -450,10 +581,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHero(item: MediaItem, animate: Boolean) {
-        tvHeroTitle.text = item.title
+        tvHeroTitle.text = Ui.clean(item.title)
         val cached = heroDetailsCache[item.id]
-        tvHeroMeta.text = cached?.metaLine()?.ifBlank { item.subtitle } ?: item.subtitle
-        tvHeroDesc.text = cached?.description.orEmpty()
+        setHeroMeta(cached?.metaLine()?.ifBlank { item.subtitle } ?: item.subtitle)
+        tvHeroDesc.text = Ui.clean(cached?.description)
         tvHeroDesc.visibility = if (tvHeroDesc.text.isNullOrBlank()) View.GONE else View.VISIBLE
         crossfadeHero(cached?.backdropUrl?.ifBlank { item.imageUrl } ?: item.imageUrl, animate)
 
@@ -464,10 +595,10 @@ class MainActivity : AppCompatActivity() {
                 heroDetailsCache[item.id] = details
                 // Only update the banner if this title is still featured.
                 if (featured.getOrNull(featuredIndex)?.id == item.id) {
-                    tvHeroMeta.text = details.metaLine().ifBlank { item.subtitle }
-                    tvHeroDesc.text = details.description
+                    setHeroMeta(details.metaLine().ifBlank { item.subtitle })
+                    tvHeroDesc.text = Ui.clean(details.description)
                     tvHeroDesc.visibility =
-                        if (details.description.isBlank()) View.GONE else View.VISIBLE
+                        if (tvHeroDesc.text.isNullOrBlank()) View.GONE else View.VISIBLE
                     if (details.backdropUrl.isNotBlank() &&
                         details.backdropUrl != item.imageUrl
                     ) {
@@ -476,6 +607,12 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun setHeroMeta(raw: String?) {
+        val meta = Ui.clean(raw)
+        tvHeroMeta.text = meta
+        tvHeroMeta.visibility = if (meta.isBlank()) View.GONE else View.VISIBLE
     }
 
     private fun crossfadeHero(url: String, animate: Boolean) {
@@ -586,7 +723,7 @@ class MainActivity : AppCompatActivity() {
         }
         val version = runCatching {
             packageManager.getPackageInfo(packageName, 0).versionName
-        }.getOrNull() ?: "2.0"
+        }.getOrNull() ?: "3.0"
         findViewById<TextView>(R.id.tvAbout).text = getString(R.string.about_text, version)
         findViewById<TextView>(R.id.tvServer).text = Config.BASE_URL
     }

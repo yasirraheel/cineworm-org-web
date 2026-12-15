@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="rail_width_collapsed">64dp</dimen>
-    <dimen name="rail_width_expanded">210dp</dimen>
-    <dimen name="content_padding">20dp</dimen>
-    <dimen name="hero_height">300dp</dimen>
-    <dimen name="card_width">120dp</dimen>
-    <dimen name="card_poster_height">180dp</dimen>
-    <dimen name="wide_card_width">240dp</dimen>
-    <dimen name="wide_card_image_height">135dp</dimen>
-    <dimen name="row_title_size">18sp</dimen>
-    <dimen name="hero_title_size">34sp</dimen>
-    <dimen name="section_title_size">26sp</dimen>
+    <!-- Phone portrait defaults. TV/tablet sizes live in values-sw600dp. -->
+    <dimen name="rail_width_collapsed">60dp</dimen>
+    <dimen name="rail_width_expanded">200dp</dimen>
+    <dimen name="content_padding">16dp</dimen>
+    <dimen name="hero_height">320dp</dimen>
+    <dimen name="card_width">128dp</dimen>
+    <dimen name="card_poster_height">192dp</dimen>
+    <dimen name="wide_card_width">300dp</dimen>
+    <dimen name="wide_card_image_height">169dp</dimen>
+    <dimen name="row_title_size">17sp</dimen>
+    <dimen name="hero_title_size">28sp</dimen>
+    <dimen name="section_title_size">22sp</dimen>
+    <dimen name="details_title_size">24sp</dimen>
+    <dimen name="body_text_size">15sp</dimen>
+    <dimen name="button_text_size">15sp</dimen>
 </resources>

@@ -143,7 +143,7 @@ class PlayerActivity : AppCompatActivity() {
         tvRemainingTime = findViewById(R.id.tvRemainingTime)
         btnQuality = findViewById(R.id.btnQuality)
         btnSubtitles = findViewById(R.id.btnSubtitles)
-        findViewById<TextView>(R.id.tvPlayerTitle).text = title
+        findViewById<TextView>(R.id.tvPlayerTitle).text = Ui.clean(title)
     }
 
     private fun setupControls() {

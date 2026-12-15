@@ -1,6 +1,7 @@
 package com.cineworm.tv
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -39,29 +40,59 @@ class DetailsActivity : AppCompatActivity() {
         kind = runCatching {
             ItemKind.valueOf(intent.getStringExtra(EXTRA_KIND).orEmpty())
         }.getOrDefault(ItemKind.MOVIE)
-        fallbackTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
+        fallbackTitle = Ui.clean(intent.getStringExtra(EXTRA_TITLE))
         fallbackImage = intent.getStringExtra(EXTRA_IMAGE).orEmpty()
 
         progress = findViewById(R.id.progressDetails)
         errorContainer = findViewById(R.id.detailsErrorContainer)
         btnPlay = findViewById(R.id.btnDetailsPlay)
 
-        // Show what we already know while details load.
+        // Show what we already know while details load. Images always
+        // centerCrop so there are no black bars, even for channel logos.
         findViewById<TextView>(R.id.tvDetailsTitle).text = fallbackTitle
-        Ui.loadImage(
-            findViewById(R.id.ivBackdrop), fallbackImage,
-            fitCenter = kind == ItemKind.LIVE_TV
-        )
-        Ui.loadImage(
-            findViewById(R.id.ivPoster), fallbackImage,
-            fitCenter = kind == ItemKind.LIVE_TV
-        )
+        Ui.loadImage(findViewById(R.id.ivBackdrop), fallbackImage)
+        Ui.loadImage(findViewById(R.id.ivPoster), fallbackImage)
+        applyResponsiveLayout()
         btnPlay.isEnabled = false
 
         findViewById<View>(R.id.btnDetailsBack).setOnClickListener { finish() }
         findViewById<Button>(R.id.btnDetailsErrorBack).setOnClickListener { finish() }
         findViewById<Button>(R.id.btnDetailsRetry).setOnClickListener { loadDetails() }
         loadDetails()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyResponsiveLayout()
+    }
+
+    /**
+     * Portrait phone: backdrop about 62% of screen width tall, no small
+     * poster beside the title (it cramped and cropped badly), title
+     * wraps up to 3 lines at phone size, Play stretches full width.
+     * Landscape/tablet/TV keep the poster-plus-title header.
+     */
+    private fun applyResponsiveLayout() {
+        val portraitPhone = Ui.isPortraitPhone(this)
+        val header = findViewById<View>(R.id.detailsHeader)
+        val lp = header.layoutParams
+        lp.height = if (portraitPhone) {
+            val widthDp = resources.displayMetrics.widthPixels /
+                resources.displayMetrics.density
+            Ui.dp(this, (widthDp * 0.78f).toInt().coerceIn(240, 340))
+        } else {
+            resources.getDimensionPixelSize(R.dimen.hero_height)
+        }
+        header.layoutParams = lp
+        findViewById<View>(R.id.ivPoster).visibility =
+            if (portraitPhone) View.GONE else View.VISIBLE
+        val playLp = btnPlay.layoutParams
+        playLp.width = if (portraitPhone) {
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        } else {
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+        btnPlay.layoutParams = playLp
     }
 
     private fun loadDetails() {
@@ -82,7 +113,7 @@ class DetailsActivity : AppCompatActivity() {
     private suspend fun loadMovie(): Boolean {
         val details = runCatching { ApiClient.movieDetails(itemId) }.getOrNull()
             ?: return false
-        val title = details.title.ifBlank { fallbackTitle }
+        val title = Ui.clean(details.title).ifBlank { fallbackTitle }
         findViewById<TextView>(R.id.tvDetailsTitle).text = title
         Ui.loadImage(
             findViewById(R.id.ivBackdrop),
@@ -93,17 +124,17 @@ class DetailsActivity : AppCompatActivity() {
             details.posterUrl.ifBlank { fallbackImage }
         )
         setTextOrGone(R.id.tvDetailsMeta, details.metaLine())
-        setTextOrGone(R.id.tvDetailsGenres, details.genres.joinToString("  •  "))
+        setTextOrGone(R.id.tvDetailsGenres, details.genres.map { Ui.clean(it) }.filter { it.isNotBlank() }.distinct().joinToString("  •  "))
         setTextOrGone(R.id.tvDescription, details.description)
         setTextOrGone(
             R.id.tvCast,
             if (details.cast.isEmpty()) ""
-            else getString(R.string.cast, details.cast.joinToString(", "))
+            else getString(R.string.cast, details.cast.map { Ui.clean(it) }.filter { it.isNotBlank() }.distinct().joinToString(", "))
         )
         setTextOrGone(
             R.id.tvDirector,
             if (details.directors.isEmpty()) ""
-            else getString(R.string.director, details.directors.joinToString(", "))
+            else getString(R.string.director, details.directors.map { Ui.clean(it) }.filter { it.isNotBlank() }.distinct().joinToString(", "))
         )
         bindRelated(details.related, getString(R.string.related))
         btnPlay.isEnabled = true
@@ -116,13 +147,21 @@ class DetailsActivity : AppCompatActivity() {
     private suspend fun loadLive(): Boolean {
         val details = runCatching { ApiClient.liveDetails(itemId) }.getOrNull()
             ?: return false
-        val title = details.title.ifBlank { fallbackTitle }
+        val title = Ui.clean(details.title).ifBlank { fallbackTitle }
         findViewById<TextView>(R.id.tvDetailsTitle).text = title
         val logo = details.logoUrl.ifBlank { fallbackImage }
-        Ui.loadImage(findViewById(R.id.ivBackdrop), logo, fitCenter = true)
-        Ui.loadImage(findViewById(R.id.ivPoster), logo, fitCenter = true)
-        setTextOrGone(R.id.tvDetailsMeta, getString(R.string.live_badge))
-        setTextOrGone(R.id.tvDetailsGenres, details.category)
+        Ui.loadImage(findViewById(R.id.ivBackdrop), logo)
+        Ui.loadImage(findViewById(R.id.ivPoster), logo)
+        // One meta line only: category if present, else LIVE. Never both
+        // "LIVE" and "LIVE TV" stacked as duplicates.
+        val category = Ui.clean(details.category)
+        setTextOrGone(
+            R.id.tvDetailsMeta,
+            if (category.isBlank() || category.equals("live", true)) {
+                getString(R.string.live_badge)
+            } else category
+        )
+        setTextOrGone(R.id.tvDetailsGenres, "")
         setTextOrGone(R.id.tvDescription, details.description)
         setTextOrGone(R.id.tvCast, "")
         setTextOrGone(R.id.tvDirector, "")
@@ -136,8 +175,9 @@ class DetailsActivity : AppCompatActivity() {
 
     private fun setTextOrGone(id: Int, text: String) {
         val view = findViewById<TextView>(id)
-        view.text = text
-        view.visibility = if (text.isBlank()) View.GONE else View.VISIBLE
+        val cleaned = Ui.clean(text)
+        view.text = cleaned
+        view.visibility = if (cleaned.isBlank()) View.GONE else View.VISIBLE
     }
 
     private fun bindRelated(items: List<MediaItem>, title: String) {
