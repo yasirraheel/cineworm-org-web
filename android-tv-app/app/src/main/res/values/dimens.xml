@@ -12,6 +12,9 @@
     <dimen name="row_title_size">17sp</dimen>
     <dimen name="hero_title_size">28sp</dimen>
     <dimen name="section_title_size">22sp</dimen>
+    <!-- Portrait: heading sits close under the top bar, cards get breathing room. -->
+    <dimen name="section_top_padding">6dp</dimen>
+    <dimen name="section_grid_top_padding">20dp</dimen>
     <dimen name="details_title_size">24sp</dimen>
     <dimen name="body_text_size">15sp</dimen>
     <dimen name="button_text_size">15sp</dimen>

@@ -11,6 +11,8 @@
     <dimen name="row_title_size">22sp</dimen>
     <dimen name="hero_title_size">48sp</dimen>
     <dimen name="section_title_size">32sp</dimen>
+    <dimen name="section_top_padding">24dp</dimen>
+    <dimen name="section_grid_top_padding">14dp</dimen>
     <dimen name="details_title_size">40sp</dimen>
     <dimen name="body_text_size">16sp</dimen>
     <dimen name="button_text_size">17sp</dimen>
