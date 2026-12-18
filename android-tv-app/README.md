@@ -1,4 +1,16 @@
-# Cineworm TV - Android TV App (v2)
+# Cineworm TV - Android TV App (v6)
+
+## What's new in v6
+
+- **Random movie autoplay**: the app opens straight into a random movie
+  playing full screen, like switching a TV on. When a movie ends, the
+  next random movie starts automatically and keeps rolling. Works for
+  direct streams (ExoPlayer) and YouTube/Vimeo embeds. A broken or
+  blocked title is skipped to the next random movie (up to 5 skips in a
+  row, then the normal error screen). The same title never plays twice
+  in a row. Pressing Back from the player returns to the menu as before
+  and does not relaunch autoplay; reopening the app starts it again.
+  Version 6.0 (versionCode 6).
 
 Native Kotlin Android app for Cineworm TV. This is **not** a WebView wrapper:
 it talks directly to the Cineworm API (`api/v1`) and plays streams with

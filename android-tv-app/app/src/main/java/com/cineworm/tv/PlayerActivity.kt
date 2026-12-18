@@ -37,6 +37,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 /**
  * Full-screen playback with fully custom Netflix-style controls.
@@ -67,6 +69,13 @@ class PlayerActivity : AppCompatActivity() {
     private var streams: List<StreamOption> = emptyList()
     private var subtitles: List<SubtitleOption> = emptyList()
     private var isLive: Boolean = false
+    // Random queue (app-open autoplay): on end, roll into another
+    // random movie instead of stopping. currentMovieId avoids picking
+    // the same title twice in a row.
+    private var randomQueue: Boolean = false
+    private var currentMovieId: String = ""
+    private var advancingToNext: Boolean = false
+    private var consecutiveSkips: Int = 0
     private var streamIndex: Int = 0
     private var subtitleIndex: Int = -1
     private val triedStreams = mutableSetOf<Int>()
@@ -111,6 +120,9 @@ class PlayerActivity : AppCompatActivity() {
         streams = Playback.parseStreams(intent.getStringExtra(EXTRA_STREAMS))
         subtitles = Playback.parseSubtitles(intent.getStringExtra(EXTRA_SUBTITLES))
         isLive = intent.getBooleanExtra(EXTRA_IS_LIVE, false)
+        randomQueue = intent.getBooleanExtra(EXTRA_RANDOM_QUEUE, false)
+        currentMovieId = intent.getStringExtra(EXTRA_MOVIE_ID).orEmpty()
+        consecutiveSkips = intent.getIntExtra(EXTRA_SKIPS, 0)
         // First subtitle track on by default, like most players.
         subtitleIndex = if (subtitles.isEmpty()) -1 else 0
 
@@ -280,12 +292,18 @@ class PlayerActivity : AppCompatActivity() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 buffering.visibility =
                     if (playbackState == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
-                if (playbackState == Player.STATE_ENDED) showControls(focusPlay = true)
+                if (playbackState == Player.STATE_ENDED) {
+                    if (randomQueue) playNextRandomMovie()
+                    else showControls(focusPlay = true)
+                }
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 updatePlayPauseIcon()
-                if (isPlaying) scheduleHideControls()
+                if (isPlaying) {
+                    consecutiveSkips = 0
+                    scheduleHideControls()
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -299,7 +317,14 @@ class PlayerActivity : AppCompatActivity() {
                     startStream(resumePositionMs = 0)
                 } else {
                     Log.e("CinewormPlayer", "Playback failed: " + error.errorCodeName, error)
-                    showError(error.errorCodeName)
+                    // Random queue: a broken title must not stop the TV.
+                    // Skip to another random movie, but only a few times
+                    // in a row so a dead network cannot loop forever.
+                    if (randomQueue && consecutiveSkips < MAX_RANDOM_SKIPS) {
+                        playNextRandomMovie(skip = true)
+                    } else {
+                        showError(error.errorCodeName)
+                    }
                 }
             }
         })
@@ -362,7 +387,56 @@ class PlayerActivity : AppCompatActivity() {
         updatePlayPauseIcon()
     }
 
+    /**
+     * Random queue: fetch the movie list fresh, pick a random title
+     * (never the one that just played) and open it in a new player,
+     * finishing this one so Back still returns to the menu. Works for
+     * both ExoPlayer streams and YouTube/Vimeo embeds, since the new
+     * player re-decides the mode from the new stream. Candidates with
+     * no playable stream are skipped; if nothing can be loaded the
+     * normal error overlay is shown instead of looping.
+     */
+    private fun playNextRandomMovie(skip: Boolean = false) {
+        if (advancingToNext) return
+        advancingToNext = true
+        buffering.visibility = View.VISIBLE
+        errorContainer.visibility = View.GONE
+        val skips = if (skip) consecutiveSkips + 1 else 0
+        lifecycleScope.launch {
+            val catalogue = runCatching { ApiClient.movies() }.getOrDefault(emptyList())
+            val candidates = catalogue
+                .filter { it.id != currentMovieId }
+                .shuffled()
+                .take(MAX_RANDOM_ATTEMPTS)
+            for (item in candidates) {
+                val details = runCatching { ApiClient.movieDetails(item.id) }.getOrNull()
+                if (details != null && details.streams.isNotEmpty()) {
+                    val next = Intent(this@PlayerActivity, PlayerActivity::class.java)
+                    next.putExtra(EXTRA_TITLE, Ui.clean(details.title.ifBlank { item.title }))
+                    next.putExtra(EXTRA_STREAMS, Playback.streamsToJson(details.streams))
+                    next.putExtra(EXTRA_SUBTITLES, Playback.subtitlesToJson(details.subtitles))
+                    next.putExtra(EXTRA_IS_LIVE, false)
+                    next.putExtra(EXTRA_RANDOM_QUEUE, true)
+                    next.putExtra(EXTRA_MOVIE_ID, item.id)
+                    next.putExtra(EXTRA_SKIPS, skips)
+                    startActivity(next)
+                    finish()
+                    return@launch
+                }
+            }
+            advancingToNext = false
+            buffering.visibility = View.GONE
+            showError()
+        }
+    }
+
     private fun retry() {
+        if (randomQueue) {
+            // Queue could not load a next movie: try the queue again.
+            consecutiveSkips = 0
+            playNextRandomMovie()
+            return
+        }
         errorContainer.visibility = View.GONE
         triedStreams.clear()
         streamIndex = 0
@@ -378,6 +452,11 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnPlayerOpenExternal).visibility = View.GONE
         errorContainer.visibility = View.VISIBLE
         controlsOverlay.visibility = View.GONE
+        if (embedMode) {
+            embedOverlay?.visibility = View.GONE
+            embedOverlayVisible = false
+            embedWebView?.visibility = View.GONE
+        }
         controlsVisible = false
         findViewById<Button>(R.id.btnPlayerRetry).requestFocus()
     }
@@ -785,8 +864,20 @@ class PlayerActivity : AppCompatActivity() {
                 embedPlaying = playing
                 updateEmbedIcon()
                 buffering.visibility = View.GONE
-                if (playing) scheduleHideControls()
-                else handler.removeCallbacks(hideControlsRunnable)
+                if (playing) {
+                    consecutiveSkips = 0
+                    scheduleHideControls()
+                } else handler.removeCallbacks(hideControlsRunnable)
+            }
+        }
+
+        /** YouTube state 0 / Vimeo 'ended': roll into the next random movie. */
+        @JavascriptInterface
+        fun onEnded() {
+            runOnUiThread {
+                embedPlaying = false
+                if (randomQueue) playNextRandomMovie()
+                else showControls(focusPlay = true)
             }
         }
 
@@ -795,7 +886,13 @@ class PlayerActivity : AppCompatActivity() {
             runOnUiThread {
                 Log.e("CinewormPlayer", "Embed error: $code")
                 buffering.visibility = View.GONE
-                showEmbedBlocked()
+                // Random queue: skip a blocked/broken embed instead of
+                // stopping, with the same few-in-a-row limit.
+                if (randomQueue && consecutiveSkips < MAX_RANDOM_SKIPS) {
+                    playNextRandomMovie(skip = true)
+                } else {
+                    showEmbedBlocked()
+                }
             }
         }
     }
@@ -841,7 +938,10 @@ class PlayerActivity : AppCompatActivity() {
             playerVars:{autoplay:1,playsinline:1,modestbranding:1,rel:0,controls:1},
             events:{onReady:function(e){e.target.playVideo();},
               onStateChange:function(e){
-                if(window.CinewormBridge) CinewormBridge.onState(e.data===1);},
+                if(window.CinewormBridge){
+                  CinewormBridge.onState(e.data===1);
+                  if(e.data===0) CinewormBridge.onEnded();
+                }},
               onError:function(e){
                 if(window.CinewormBridge) CinewormBridge.onEmbedError('YT_'+e.data);}}});
         }
@@ -865,6 +965,8 @@ class PlayerActivity : AppCompatActivity() {
           if(window.CinewormBridge)CinewormBridge.onState(true);});
         player.on('pause',function(){
           if(window.CinewormBridge)CinewormBridge.onState(false);});
+        player.on('ended',function(){
+          if(window.CinewormBridge)CinewormBridge.onEnded();});
         player.on('error',function(e){
           if(window.CinewormBridge)CinewormBridge.onEmbedError('VIMEO_'+e.name);});
         function cwPlay(){player.play();}
@@ -877,6 +979,11 @@ class PlayerActivity : AppCompatActivity() {
         const val EXTRA_STREAMS = "extra_streams"
         const val EXTRA_SUBTITLES = "extra_subtitles"
         const val EXTRA_IS_LIVE = "extra_is_live"
+        const val EXTRA_RANDOM_QUEUE = "extra_random_queue"
+        const val EXTRA_MOVIE_ID = "extra_movie_id"
+        const val EXTRA_SKIPS = "extra_skips"
+        private const val MAX_RANDOM_ATTEMPTS = 8
+        private const val MAX_RANDOM_SKIPS = 5
         private const val SEEK_STEP_MS = 10_000L
         private const val SEEK_MAX = 1000
         private const val AUTO_HIDE_MS = 3000L
