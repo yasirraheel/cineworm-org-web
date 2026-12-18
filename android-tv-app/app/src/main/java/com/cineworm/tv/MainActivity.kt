@@ -774,7 +774,6 @@ class MainActivity : AppCompatActivity() {
             packageManager.getPackageInfo(packageName, 0).versionName
         }.getOrNull() ?: "3.0"
         findViewById<TextView>(R.id.tvAbout).text = getString(R.string.about_text, version)
-        findViewById<TextView>(R.id.tvServer).text = Config.BASE_URL
     }
 
     // ------------------------------------------------------------- clicks

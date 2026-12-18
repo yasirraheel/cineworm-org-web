@@ -24,8 +24,11 @@
     <string name="settings_news">Show News</string>
     <string name="settings_news_summary">Show the News section and row in this app.</string>
     <string name="about">About</string>
-    <string name="about_text">Cineworm TV %1$s\nNo login. No subscription. Just watch.</string>
-    <string name="server">Server</string>
+    <string name="about_text">Cineworm TV %1$s
+
+Cineworm is an all-in-one creative platform for watching, making, sharing, and promoting independent film and video. It brings together independent film streaming, Cineworm Stock footage, Reel2Reel browser-based video editing, CineMeet live rooms, email and WhatsApp promotion tools, job listings, and news updates in one place.
+
+Cineworm is built for independent filmmakers, film students, content creators, film lovers, production companies, agencies, small businesses, educators, and community organisers.</string>
     <string name="related">More Like This</string>
     <string name="related_channels">More Channels</string>
     <string name="cast">Cast: %1$s</string>
