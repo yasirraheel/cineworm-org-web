@@ -4,7 +4,6 @@ import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.Configuration
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -782,11 +781,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun onItemClicked(item: MediaItem) {
         when (item.kind) {
-            ItemKind.NEWS -> {
-                if (item.link.isNotBlank()) {
-                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.link))) }
-                }
-            }
+            ItemKind.NEWS -> NewsActivity.open(this, item)
             ItemKind.MOVIE, ItemKind.CINEX, ItemKind.LIVE_TV -> openDetails(item)
         }
     }

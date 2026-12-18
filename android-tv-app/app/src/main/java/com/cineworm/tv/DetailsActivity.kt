@@ -2,7 +2,6 @@ package com.cineworm.tv
 
 import android.content.Intent
 import android.content.res.Configuration
-import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -231,9 +230,7 @@ class DetailsActivity : AppCompatActivity() {
 
     private fun onRelatedClicked(item: MediaItem) {
         if (item.kind == ItemKind.NEWS) {
-            if (item.link.isNotBlank()) {
-                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.link))) }
-            }
+            NewsActivity.open(this, item)
             return
         }
         val intent = Intent(this, DetailsActivity::class.java)

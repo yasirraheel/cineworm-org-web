@@ -1,4 +1,13 @@
-# Cineworm TV - Android TV App (v6)
+# Cineworm TV - Android TV App (v6.1)
+
+## What's new in v6.1
+
+- **News opens inside the app**: tapping a news item opens the article
+  in an in-app WebView reader with a Close button, instead of
+  redirecting to the website/browser. Links inside the article also
+  stay inside the app; non-web schemes are blocked. Back goes back a
+  page, or closes the reader when there is no history.
+  Version 6.1 (versionCode 7).
 
 ## What's new in v6
 

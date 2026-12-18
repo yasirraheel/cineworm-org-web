@@ -37,6 +37,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".NewsActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false" />
+
+        <activity
             android:name=".PlayerActivity"
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:exported="false"
