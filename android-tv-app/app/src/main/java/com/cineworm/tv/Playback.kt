@@ -19,7 +19,9 @@ object Playback {
         title: String,
         streams: List<StreamOption>,
         subtitles: List<SubtitleOption> = emptyList(),
-        isLive: Boolean = false
+        isLive: Boolean = false,
+        randomQueue: Boolean = false,
+        movieId: String = ""
     ) {
         val playable = streams.map { it.copy(url = extractEmbedSrc(it.url)) }
             .filter { it.url.isNotBlank() }
@@ -39,6 +41,10 @@ object Playback {
         intent.putExtra(PlayerActivity.EXTRA_STREAMS, streamsToJson(direct))
         intent.putExtra(PlayerActivity.EXTRA_SUBTITLES, subtitlesToJson(subtitles))
         intent.putExtra(PlayerActivity.EXTRA_IS_LIVE, isLive)
+        // Random queue (app-open autoplay): when this movie ends, the
+        // player itself picks another random movie and keeps going.
+        intent.putExtra(PlayerActivity.EXTRA_RANDOM_QUEUE, randomQueue)
+        intent.putExtra(PlayerActivity.EXTRA_MOVIE_ID, movieId)
         context.startActivity(intent)
     }
 

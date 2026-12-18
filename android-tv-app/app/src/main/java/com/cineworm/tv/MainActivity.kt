@@ -110,6 +110,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // App-open autoplay: launch one random movie full screen as soon as
+    // the catalogue loads, once per app open. Returning from the player
+    // with Back lands on this menu and must not relaunch it.
+    private var autoRandomLaunched = false
+    private var autoRandomLaunching = false
+
     private var searchToken = 0
     private val searchRunnable = Runnable { runSearch(etSearch.text.toString().trim()) }
 
@@ -522,6 +528,47 @@ class MainActivity : AppCompatActivity() {
             buildHomeRows()
             setupHero()
             showSection(section)
+            if (!autoRandomLaunched && !autoRandomLaunching &&
+                section == Section.HOME && movies.isNotEmpty()
+            ) {
+                // TV behaviour: app opens straight into a random movie.
+                launchRandomMovie()
+            } else if (section == Section.HOME) {
+                findViewById<Button>(R.id.btnHeroPlay).requestFocus()
+            }
+        }
+    }
+
+    /**
+     * Picks a random movie and plays it full screen with the random
+     * queue on, so the player keeps rolling into another random movie
+     * each time one ends. Tries a few candidates in case a title has
+     * no playable stream; if none work, the menu stays usable.
+     */
+    private fun launchRandomMovie() {
+        if (autoRandomLaunching || movies.isEmpty()) return
+        autoRandomLaunching = true
+        val candidates = movies.shuffled().take(AUTO_RANDOM_ATTEMPTS)
+        lifecycleScope.launch {
+            for (item in candidates) {
+                val details = runCatching { ApiClient.movieDetails(item.id) }.getOrNull()
+                if (details != null && details.streams.isNotEmpty()) {
+                    autoRandomLaunched = true
+                    autoRandomLaunching = false
+                    Playback.play(
+                        this@MainActivity,
+                        details.title.ifBlank { item.title },
+                        details.streams,
+                        details.subtitles,
+                        randomQueue = true,
+                        movieId = item.id
+                    )
+                    return@launch
+                }
+            }
+            // Nothing playable right now: stay on the menu instead of
+            // trapping the user, and let a later reload try again.
+            autoRandomLaunching = false
             if (section == Section.HOME) {
                 findViewById<Button>(R.id.btnHeroPlay).requestFocus()
             }
@@ -754,6 +801,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val AUTO_RANDOM_ATTEMPTS = 6
         private const val HERO_ROTATE_MS = 8000L
         private const val SEARCH_DEBOUNCE_MS = 600L
     }
