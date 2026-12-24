@@ -513,7 +513,10 @@
       <div class="dashboard-hero-card">
         <h5>{{trans('words.my_subscription')}}</h5>
         @if($currentPlan)
-        <span class="premuim-memplan-bold-text"><strong>{{trans('words.current_plan')}}:</strong><span>{{ $currentPlan->plan_name }}</span></span>
+        @php
+          $isPlanExpired = $user->exp_date && strtotime(date('m/d/Y')) > (int) $user->exp_date;
+        @endphp
+        <span class="premuim-memplan-bold-text"><strong>{{trans('words.current_plan')}}:</strong><span>{{ $currentPlan->plan_name }}@if($isPlanExpired) <span style="color:#ff4d6d;">(Expired)</span>@endif</span></span>
         @if($user->start_date)
         <span class="premuim-memplan-bold-text"><strong>Plan Started:</strong><span>{{ date('F, d, Y',$user->start_date) }}</span></span>
         @endif
@@ -523,8 +526,8 @@
         @if(!empty($currentPlan->plan_price) || $currentPlan->plan_price === '0' || $currentPlan->plan_price === 0)
         <span class="premuim-memplan-bold-text"><strong>Plan Price:</strong><span>{{ html_entity_decode(getcong('currency_sign')) }} {{ number_format((float) $currentPlan->plan_price, 2) }}</span></span>
         @endif
-        @if($showUpgradeAction)
-        <div class="mt-3"><a href="{{ URL::to('membership_plan') }}" class="vfx-item-btn-danger text-uppercase">{{trans('words.upgrade_plan')}}</a></div>
+        @if($showUpgradeAction || $isPlanExpired)
+        <div class="mt-3"><a href="{{ URL::to('membership_plan') }}" class="vfx-item-btn-danger text-uppercase">{{ $isPlanExpired ? 'Renew Plan' : trans('words.upgrade_plan') }}</a></div>
         @endif
         @else
         <span class="premuim-memplan-bold-text"><strong>{{trans('words.current_plan')}}:</strong><span>No Plan Selected</span></span>

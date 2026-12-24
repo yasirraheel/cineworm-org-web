@@ -606,6 +606,7 @@ Route::get('check_user_remotely_logout_or_not/{session_id}', 'IndexController@ch
 Route::get('cron/task-run/{token}', 'Admin\CronMonitorController@trigger');
 
 Route::get('dashboard', 'UserController@dashboard');
+Route::get('syndicate/sso', 'UserController@syndicateSso')->middleware('auth')->name('syndicate.sso');
 Route::get('profile', 'UserController@profile');
 Route::post('profile', 'UserController@editprofile');
 Route::post('phone_update', 'UserController@phone_update');

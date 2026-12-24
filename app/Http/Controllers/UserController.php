@@ -193,6 +193,37 @@ class UserController extends Controller
         return view('pages.user.dashboard',compact('user','transactions_list','recently_watched','currentPlan','dashboardFeatureLinks'));
     }
 
+    public function syndicateSso()
+    {
+        if (!Auth::check()) {
+            return redirect('login');
+        }
+
+        $user = Auth::user();
+        $syndicateBase = rtrim((string) env('SYNDICATE_URL', 'https://syndicate.cineworm.org'), '/');
+
+        if (method_exists($user, 'hasFeature') && !$user->hasFeature('deal_plus_access')) {
+            \Session::flash('error_flash_message', 'Please upgrade your plan to access Syndicate.');
+            return redirect('membership_plan');
+        }
+
+        $secret = (string) env('SYNDICATE_SSO_SECRET', '');
+        if ($secret === '') {
+            return redirect($syndicateBase . '/en');
+        }
+
+        $payload = [
+            'email' => strtolower(trim((string) $user->email)),
+            'name'  => trim((string) ($user->name ?? '')) ?: explode('@', (string) $user->email)[0],
+            'ts'    => time(),
+        ];
+
+        $data = rtrim(strtr(base64_encode(json_encode($payload)), '+/', '-_'), '=');
+        $sig = hash_hmac('sha256', $data, $secret);
+
+        return redirect($syndicateBase . '/en/sso-login?data=' . urlencode($data) . '&sig=' . urlencode($sig));
+    }
+
     public function profile()
     {
 
